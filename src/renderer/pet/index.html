@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+    />
+    <title>Roast Pet</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="stage">
+      <div class="blob" aria-label="Roast Pet"></div>
+      <p class="hello">Hi! I'm your Roast Pet.<br />I'll be judging you soon. 👀</p>
+      <p class="info" id="info"></p>
+      <button id="open-settings">Open settings</button>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
