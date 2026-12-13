@@ -1,5 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu, screen, type MenuItemConstructorOptions, type Rectangle } from 'electron'
 import { IPC, PET_WINDOW, type Mood, type PetCommand, type PetPlacement } from '@shared/types'
+import { getTodaySummary } from './activity/db'
+import { describeDay } from './activity/format'
 import { loadState, updateState } from './store'
 import { loadPage, openSettingsWindow, secureWebPreferences } from './windows'
 
@@ -158,6 +160,7 @@ function devMenu(): MenuItemConstructorOptions[] {
     },
     { label: 'Test walk', click: () => sendPetCommand({ type: 'walk' }) },
     { label: 'Test user away / back', click: () => toggleTestIdle() },
+    { label: "Test today's summary", click: () => petSay(describeDay(getTodaySummary()), 'judging') },
     {
       label: 'Test speech',
       click: () =>

@@ -19,7 +19,8 @@ const api: RoastPetApi = {
   onCommand: (callback) => subscribe<PetCommand>(IPC.petCommand, callback),
   getPlacement: () => ipcRenderer.invoke(IPC.petGetPlacement),
   moveTo: (x, y) => ipcRenderer.send(IPC.petMoveTo, x, y),
-  moveEnd: () => ipcRenderer.send(IPC.petMoveEnd)
+  moveEnd: () => ipcRenderer.send(IPC.petMoveEnd),
+  getTodaySummary: () => ipcRenderer.invoke(IPC.activityTodaySummary)
 }
 
 contextBridge.exposeInMainWorld('roastPet', api)

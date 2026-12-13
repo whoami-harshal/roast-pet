@@ -22,7 +22,8 @@ export const IPC = {
   petCommand: 'pet:command',
   petGetPlacement: 'pet:get-placement',
   petMoveTo: 'pet:move-to',
-  petMoveEnd: 'pet:move-end'
+  petMoveEnd: 'pet:move-end',
+  activityTodaySummary: 'activity:today-summary'
 } as const
 
 /** Global cursor position, relative to the pet window's top-left corner (may be outside it). */
@@ -53,6 +54,27 @@ export type PetCommand =
   | { type: 'say'; text: string; mood?: Mood; afterMood?: Mood }
   | { type: 'sound'; enabled: boolean }
 
+// ---------- Activity tracking ----------
+
+export type Category = 'productive' | 'distracting' | 'neutral'
+
+/** Time spent in one app or website on one day. Only names and durations are ever stored. */
+export interface UsageEntry {
+  name: string
+  kind: 'app' | 'site'
+  category: Category
+  seconds: number
+}
+
+export interface DaySummary {
+  /** Local date, YYYY-MM-DD. */
+  day: string
+  totalSeconds: number
+  byCategory: Record<Category, number>
+  /** Biggest first. */
+  entries: UsageEntry[]
+}
+
 export interface AppInfo {
   name: string
   version: string
@@ -77,4 +99,6 @@ export interface RoastPetApi {
   moveTo: (x: number, y: number) => void
   /** Finished moving: main settles the pet on screen and saves the position. */
   moveEnd: () => void
+  /** Today's screen time per app/site and category (local data only). */
+  getTodaySummary: () => Promise<DaySummary>
 }

@@ -44,6 +44,24 @@ out/           Build output (generated, git-ignored)
 - Control the pet from main with `setPetMood(mood, holdMs?)`, `petSay(text, mood?, afterMood?)` or `sendPetCommand()` in `src/main/pet-window.ts`. In dev builds, right-click the pet for test menu items (moods, walk, away, speech).
 - Speech bubbles render inside the pet window, above the pet, so they are always on screen. Bubble text is set with `textContent` only, never HTML (lines will come from an AI model).
 
+## Activity tracking (src/main/activity)
+
+```
+tracker.ts          every 5 s: active window (get-windows) + idle time (powerMonitor) -> emits 'sample', 'away', 'back'
+classify.ts         window -> { app | site name, category } or 'private'; titles never leave this function
+config.ts           default categories, browsers and privacy blocklist; user copy in userData/activity-config.json
+db.ts               better-sqlite3 at userData/activity.db; table usage(day, name, kind, category, seconds)
+mac-permissions.ts  Screen Recording / Accessibility checks and a friendly once-a-day explanation
+format.ts           durations and one-line summaries
+```
+
+- Stored data is only day + app/site name + category + seconds. Never store window titles or URLs. Unknown websites are recorded as "Other websites".
+- Privacy blocklist (apps and title keywords like bank, incognito, password, WhatsApp) means the moment is not recorded at all. Matching is whole-word.
+- Away = no input for 180 s or screen locked: time stops counting and the pet gets sleepy. Video sites (`media: true`) keep counting while idle, up to 45 min.
+- Writes are batched in memory and flushed once a minute and on quit. Data older than 30 days is deleted on start.
+- Both native modules use Node-API prebuilds (no Electron rebuild needed). get-windows is ESM-only: load it with `await import('get-windows')`.
+- `getTodaySummary()` in db.ts, also over IPC as `window.roastPet.getTodaySummary()`.
+
 ## The pet (src/renderer/pet)
 
 ```

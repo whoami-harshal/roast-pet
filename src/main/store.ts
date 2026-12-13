@@ -7,6 +7,8 @@ export interface AppState {
   petPosition?: { x: number; y: number }
   /** Speech blips and other sounds. Defaults to on. */
   soundOn?: boolean
+  /** Date string of the last time the macOS permission help was shown (at most once a day). */
+  macPermissionHelpShown?: string
 }
 
 const file = (): string => join(app.getPath('userData'), 'state.json')

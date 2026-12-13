@@ -1,6 +1,9 @@
-import { app, BrowserWindow, ipcMain, powerMonitor, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { IPC, type AppInfo } from '@shared/types'
-import { createPetWindow, getPetWindow, registerPetIpc, sendPetCommand } from './pet-window'
+import { getTodaySummary } from './activity/db'
+import { explainMissingMacPermissions } from './activity/mac-permissions'
+import { ActivityTracker } from './activity/tracker'
+import { createPetWindow, getPetWindow, petSay, registerPetIpc, sendPetCommand } from './pet-window'
 import { openSettingsWindow } from './windows'
 
 // The pet's speech blips play without the user having clicked first.
@@ -18,23 +21,19 @@ function registerIpc(): void {
     version: app.getVersion(),
     platform: process.platform
   }))
+  ipcMain.handle(IPC.activityTodaySummary, () => getTodaySummary())
   registerPetIpc()
 }
 
-/**
- * Makes the pet doze off when the user has been away for a while.
- * (Step 5's activity tracker will take this over.)
- */
-function watchUserIdle(): void {
-  const AWAY_AFTER_S = 180
-  let away = false
-  setInterval(() => {
-    const nowAway = powerMonitor.getSystemIdleTime() >= AWAY_AFTER_S
-    if (nowAway !== away) {
-      away = nowAway
-      sendPetCommand({ type: 'userIdle', idle: away })
-    }
-  }, 10_000)
+export const tracker = new ActivityTracker()
+
+function startTracking(): void {
+  // The pet dozes off while you're away and wakes up when you're back.
+  tracker.on('away', () => sendPetCommand({ type: 'userIdle', idle: true }))
+  tracker.on('back', () => sendPetCommand({ type: 'userIdle', idle: false }))
+  void tracker.start()
+  // On a Mac without the needed permissions, explain once the pet has appeared.
+  setTimeout(() => void explainMissingMacPermissions((text) => petSay(text, 'sleepy')), 4000)
 }
 
 app.whenReady().then(() => {
@@ -43,7 +42,7 @@ app.whenReady().then(() => {
 
   registerIpc()
   createPetWindow()
-  watchUserIdle()
+  startTracking()
 
   // Never let a renderer open new windows or navigate away; send http(s) links to the browser.
   app.on('web-contents-created', (_e, contents) => {
@@ -60,6 +59,9 @@ app.whenReady().then(() => {
     if (!getPetWindow()) createPetWindow()
   })
 })
+
+// Save the last minute of activity before quitting.
+app.on('will-quit', () => tracker.stop())
 
 app.on('second-instance', () => {
   const pet = getPetWindow()

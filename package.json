@@ -14,11 +14,16 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.12",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "get-windows": "^10.0.0"
   }
 }
