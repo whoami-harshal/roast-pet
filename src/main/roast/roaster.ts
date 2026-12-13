@@ -2,7 +2,7 @@ import { PERSONALITIES, type Mood, type Personality } from '@shared/types'
 import { loadState } from '../store'
 import { fillLine, moodFor, pickLine, type LineLibrary } from './lines'
 import library from './lines.json'
-import type { Trigger, TriggerId } from './rules'
+import { clockTime, type Trigger, type TriggerId, type TriggerVars } from './rules'
 
 const LINES = library as unknown as LineLibrary
 
@@ -20,9 +20,22 @@ export interface Reaction {
   trigger: TriggerId
   personality: Personality
   text: string
+  source: 'ai' | 'library'
 }
 
-type Say = (text: string, mood: Mood, afterMood?: Mood) => void
+export interface RoasterDeps {
+  say: (text: string, mood: Mood, afterMood?: Mood) => void
+  /** Show or hide the pet's thinking animation. */
+  thinking: (on: boolean) => void
+  /** Ask the AI for a line (null = use a pre-written one). Optional: without it, library only. */
+  generate?: (
+    trigger: TriggerId,
+    vars: TriggerVars,
+    personality: Personality,
+    time: string,
+    thinking: (on: boolean) => void
+  ) => Promise<string | null>
+}
 
 /**
  * Decides whether to speak when a trigger fires, then picks and says a line.
@@ -36,39 +49,65 @@ export class Roaster {
   private lastAnyAt = 0
   private lastPokeAt = 0
   private pausedUntil = 0
+  /** A line is being written (AI can take a few seconds); new triggers are dropped meanwhile. */
+  private busy = false
   private readonly recent = new Map<TriggerId, string[]>()
   /** Today's reactions, newest last (for the daily report in Step 9). */
   readonly history: Reaction[] = []
 
-  constructor(private readonly say: Say) {}
+  constructor(private readonly deps: RoasterDeps) {}
 
   /** Stay quiet until the given time (snooze, quiet hours). */
   pauseUntil(at: number): void {
     this.pausedUntil = at
   }
 
-  /** React to a trigger. `force` skips cooldowns and pauses (for testing). Returns true if it spoke. */
+  /**
+   * React to a trigger. `force` skips cooldowns and pauses (for testing). Returns true if the
+   * pet is going to say something (an AI line may take a few seconds to arrive).
+   */
   react(trigger: Trigger, force = false): boolean {
     const now = Date.now()
+    if (this.busy) return false
     if (!force && !this.allowed(trigger.id, now)) return false
 
     const personality = this.personality()
-    const lines = LINES[trigger.id]?.[personality]
-    if (!lines?.length) return false
-    const recent = this.recent.get(trigger.id) ?? []
-    this.recent.set(trigger.id, recent)
-    const text = fillLine(pickLine(lines, recent), trigger.vars)
-    const { mood, afterMood } = moodFor(trigger.id, personality)
-    this.say(text, mood, afterMood)
-
+    // Count the reaction now, so triggers arriving while the AI writes don't pile up.
     if (trigger.id === 'poked') this.lastPokeAt = now
     else {
       this.lastAnyAt = now
       if (NICE.includes(trigger.id)) this.lastNiceAt = now
       else this.lastRoastAt = now
     }
-    this.remember({ at: now, trigger: trigger.id, personality, text })
+    this.busy = true
+    void this.speak(trigger, personality, now).finally(() => (this.busy = false))
     return true
+  }
+
+  private async speak(trigger: Trigger, personality: Personality, at: number): Promise<void> {
+    let text: string | null = null
+    let source: Reaction['source'] = 'ai'
+    try {
+      text = (await this.deps.generate?.(trigger.id, trigger.vars, personality, clockTime(at), this.deps.thinking)) ?? null
+    } catch {
+      text = null // never let an AI problem cost the user their roast
+    }
+    if (!text) {
+      source = 'library'
+      text = this.libraryLine(trigger, personality)
+    }
+    if (!text) return
+    const { mood, afterMood } = moodFor(trigger.id, personality)
+    this.deps.say(text, mood, afterMood)
+    this.remember({ at, trigger: trigger.id, personality, text, source })
+  }
+
+  private libraryLine(trigger: Trigger, personality: Personality): string | null {
+    const lines = LINES[trigger.id]?.[personality]
+    if (!lines?.length) return null
+    const recent = this.recent.get(trigger.id) ?? []
+    this.recent.set(trigger.id, recent)
+    return fillLine(pickLine(lines, recent), trigger.vars)
   }
 
   private allowed(id: TriggerId, now: number): boolean {

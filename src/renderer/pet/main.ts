@@ -39,6 +39,9 @@ window.roastPet.onCommand((command) => {
     case 'sound':
       sound.enabled = command.enabled
       break
+    case 'thinking':
+      speech.setThinking(command.on)
+      break
   }
   wake()
 })

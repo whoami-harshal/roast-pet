@@ -78,6 +78,23 @@ lines.ts     fillLine / pickLine (avoids recent repeats) / moodFor (face per tri
 - Lines must stay funny, never hurtful: no jokes about looks, bodies, family, health or anything sensitive. Every trigger x personality needs at least 5 lines, and only placeholders that trigger provides.
 - Dev builds: right-click the pet > Test roast > (trigger) fires one immediately, ignoring cooldowns.
 
+## AI roasts (src/main/ai)
+
+```
+index.ts     generateAiLine(): picks the provider, 15 s budget, thinking on/off, null on any failure
+prompt.ts    system prompt (persona, language, intensity, safety rules), the short user summary, cleanReply()
+ollama.ts    local Ollama at 127.0.0.1:11434 (fixed address): status/models, pickModel, warmUp, chat
+claude.ts    optional cloud provider via @anthropic-ai/sdk (beta messages, effort low, refusal fallbacks)
+settings.ts  AiSettings in state.json; the API key is encrypted with safeStorage (or ANTHROPIC_API_KEY in dev)
+menu.ts      "AI roasts" submenu on the pet's right-click menu (until the Step 8 settings window)
+```
+
+- Providers: 'ollama' (default), 'claude' (opt-in after a privacy dialog, needs the user's key), 'off'.
+- Only the summary from `userPrompt()` is ever sent: the situation, today's top 3 app/site names with minutes, and the local time. Never window titles or URLs.
+- Any failure (not running, no model, timeout, refusal, unkind or overlong reply) silently falls back to lines.json. `cleanReply()` keeps at most 2 sentences and rejects banned words.
+- While a model writes, main sends `{ type: 'thinking' }`: the bubble shows bouncing dots and the pet looks up. The Roaster drops new triggers while busy.
+- The Ollama model is kept loaded for 20 min and warmed up 20 s after start and when the user comes back. If the chosen model isn't installed, the smallest installed one is used.
+
 ## The pet (src/renderer/pet)
 
 ```

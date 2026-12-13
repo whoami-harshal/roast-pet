@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Personality } from '@shared/types'
+import type { AiSettings, Personality } from '@shared/types'
 
 /** Small app state persisted as JSON in the userData folder. Never leaves the device. */
 export interface AppState {
@@ -12,6 +12,10 @@ export interface AppState {
   personality?: Personality | 'mix'
   /** Minimum minutes between roasts. */
   roastCooldownMinutes?: number
+  /** AI roast settings (missing fields use DEFAULT_AI_SETTINGS). */
+  ai?: Partial<AiSettings>
+  /** The user's cloud API key, encrypted with the OS keychain (safeStorage), base64. */
+  claudeKeyEncrypted?: string
   /** Date string of the last time the macOS permission help was shown (at most once a day). */
   macPermissionHelpShown?: string
 }

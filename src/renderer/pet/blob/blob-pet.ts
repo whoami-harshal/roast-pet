@@ -76,6 +76,7 @@ export class BlobPet {
   private particleClock = 0
   private steamSide = 1
   private talk = 0 // mouth flap while speaking, decays to 0
+  private thinkingT = -1 // seconds spent thinking, -1 = not thinking
 
   // Interaction.
   private hovered = false
@@ -112,6 +113,17 @@ export class BlobPet {
     this.settled = false
   }
 
+  /** Pondering while an AI line is written: the eyes look up and glance from side to side. */
+  setThinking(on: boolean): void {
+    if (on === this.thinkingT >= 0) return
+    this.thinkingT = on ? 0 : -1
+    if (!on) {
+      this.lookX.target = 0
+      this.lookY.target = 0
+    }
+    this.settled = false
+  }
+
   /** Flap the mouth once (called as speech text appears). */
   speakPulse(): void {
     this.talk = 1
@@ -134,7 +146,7 @@ export class BlobPet {
 
   /** Point the eyes at a spot (window coordinates; may be far outside the window). */
   lookAt(x: number, y: number): void {
-    if (this.walk || this.dizzyT > 0) return
+    if (this.walk || this.dizzyT > 0 || this.thinkingT >= 0) return
     const e = this.eyeCenter()
     const dx = x - e.x
     const dy = y - e.y
@@ -306,6 +318,7 @@ export class BlobPet {
     }
 
     this.updateDizzyLook()
+    this.updateThinking(dt)
     this.updateFace(dt)
     this.updateBlink(dt)
     this.updateTimers(dt)
@@ -333,6 +346,15 @@ export class BlobPet {
       this.lookX.target = Math.cos(this.time * 10) * 0.75
       this.lookY.target = Math.sin(this.time * 10) * 0.75
     }
+  }
+
+  private updateThinking(dt: number): void {
+    if (this.thinkingT < 0) return
+    this.thinkingT += dt
+    // Look up, switching sides every 1.4 s ("hmm... hmm..."). Only the switches need frames.
+    const side = Math.floor(this.thinkingT / 1.4) % 2 === 0 ? 1 : -1
+    this.lookX.target = side * 0.5
+    this.lookY.target = -0.8
   }
 
   private updateFace(dt: number): void {

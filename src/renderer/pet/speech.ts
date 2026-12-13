@@ -44,6 +44,9 @@ export class Speech {
   private typing = false
   private timer: ReturnType<typeof setTimeout> | null = null
   private hovered = false
+  private thinkingOn = false
+  private thinkingSafety: ReturnType<typeof setTimeout> | null = null
+  private thinkingHide: ReturnType<typeof setTimeout> | null = null
 
   constructor(
     private readonly pet: BlobPet,
@@ -66,7 +69,42 @@ export class Speech {
   }
 
   get isTalking(): boolean {
-    return this.current !== null
+    return this.current !== null || this.thinkingOn
+  }
+
+  /**
+   * Show the thinking dots while an AI line is being written. When the line arrives right after,
+   * the dots turn straight into it instead of the bubble closing and reopening.
+   */
+  setThinking(on: boolean): void {
+    this.pet.setThinking(on)
+    if (on === this.thinkingOn) return
+    this.thinkingOn = on
+    if (this.thinkingSafety) clearTimeout(this.thinkingSafety)
+    this.thinkingSafety = null
+    if (on) {
+      // Main always turns it off, but never leave the pet stuck pondering.
+      this.thinkingSafety = setTimeout(() => this.setThinking(false), 20_000)
+      if (this.current) return // already talking: the dots would hide the line
+      if (this.thinkingHide) clearTimeout(this.thinkingHide)
+      this.bubble.classList.add('thinking')
+      this.layout()
+      this.bubble.hidden = false
+      this.bubble.classList.remove('leaving', 'pop')
+      void this.bubble.offsetWidth
+      this.bubble.classList.add('pop')
+    } else if (!this.current && this.bubble.classList.contains('thinking')) {
+      this.thinkingHide = setTimeout(() => {
+        this.thinkingHide = null
+        if (this.current) return
+        this.bubble.classList.add('leaving')
+        this.thinkingHide = setTimeout(() => {
+          this.bubble.hidden = true
+          this.bubble.classList.remove('leaving', 'thinking')
+        }, 180)
+      }, 120)
+    }
+    this.wake()
   }
 
   /** Is this window point on the visible bubble? (so the window takes clicks there) */
@@ -102,6 +140,9 @@ export class Speech {
     const line = this.queue.shift()
     if (!line) return
     this.current = line
+    if (this.thinkingHide) clearTimeout(this.thinkingHide)
+    this.thinkingHide = null
+    this.bubble.classList.remove('thinking')
     const graphemes = Array.from(segmenter.segment(line.text), (s) => s.segment)
 
     // Hold the talking mood for the whole time the bubble is up.

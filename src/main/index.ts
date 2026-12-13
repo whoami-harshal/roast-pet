@@ -3,6 +3,8 @@ import { IPC, type AppInfo } from '@shared/types'
 import { getTodaySummary } from './activity/db'
 import { explainMissingMacPermissions } from './activity/mac-permissions'
 import { ActivityTracker, AWAY_AFTER_S } from './activity/tracker'
+import { generateAiLine, prepareAi } from './ai'
+import { aiMenu } from './ai/menu'
 import { Roaster } from './roast/roaster'
 import { RulesEngine, TRIGGER_IDS, clockTime, type Trigger, type TriggerId } from './roast/rules'
 import { createPetWindow, getPetWindow, petSay, registerPetIpc, sendPetCommand } from './pet-window'
@@ -27,13 +29,18 @@ function registerIpc(): void {
   registerPetIpc({
     onPoked: () => roaster.react({ id: 'poked', vars: {} }),
     testTriggers: TRIGGER_IDS,
-    fireTestTrigger: (id) => roaster.react(sampleTrigger(id as TriggerId), true)
+    fireTestTrigger: (id) => roaster.react(sampleTrigger(id as TriggerId), true),
+    extraMenu: () => [aiMenu()]
   })
 }
 
 export const tracker = new ActivityTracker()
 const rules = new RulesEngine()
-export const roaster = new Roaster((text, mood, afterMood) => petSay(text, mood, afterMood))
+export const roaster = new Roaster({
+  say: (text, mood, afterMood) => petSay(text, mood, afterMood),
+  thinking: (on) => sendPetCommand({ type: 'thinking', on }),
+  generate: generateAiLine
+})
 
 /** Example values for the dev menu's "Test roast" items. */
 function sampleTrigger(id: TriggerId): Trigger {
@@ -47,11 +54,14 @@ function startTracking(): void {
   tracker.on('back', (awaySeconds) => {
     sendPetCommand({ type: 'userIdle', idle: false })
     rules.onBack(awaySeconds, AWAY_AFTER_S)
+    void prepareAi()
   })
   // Activity -> rules decide something happened -> roaster decides whether and what to say.
   tracker.on('sample', (sample) => rules.onSample(sample))
   rules.on('trigger', (trigger) => roaster.react(trigger))
   void tracker.start()
+  // Load the local AI model in the background once the app has settled.
+  setTimeout(() => void prepareAi(), 20_000)
   // On a Mac without the needed permissions, explain once the pet has appeared.
   setTimeout(() => void explainMissingMacPermissions((text) => petSay(text, 'sleepy')), 4000)
 }

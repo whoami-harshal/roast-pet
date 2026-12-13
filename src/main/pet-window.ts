@@ -157,6 +157,8 @@ export interface PetHooks {
   /** Dev menu: names of roast triggers, and how to fire one. */
   testTriggers: string[]
   fireTestTrigger: (id: string) => void
+  /** Extra items for the right-click menu (e.g. AI roast options). */
+  extraMenu?: () => MenuItemConstructorOptions[]
 }
 
 let hooks: PetHooks | null = null
@@ -296,6 +298,7 @@ export function registerPetIpc(petHooks: PetHooks): void {
     if (!win) return
     const template: MenuItemConstructorOptions[] = [
       personalityMenu(),
+      ...(hooks?.extraMenu?.() ?? []),
       { label: 'Sound', type: 'checkbox', checked: soundOn(), click: (item) => setSound(item.checked) },
       { label: 'Settings…', click: () => openSettingsWindow() },
       { type: 'separator' },

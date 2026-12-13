@@ -54,6 +54,8 @@ export type PetCommand =
   /** Speak in a bubble. mood shows while talking; afterMood briefly after (e.g. laughing after a roast). */
   | { type: 'say'; text: string; mood?: Mood; afterMood?: Mood }
   | { type: 'sound'; enabled: boolean }
+  /** Show (or stop) the "thinking" animation while an AI line is being written. */
+  | { type: 'thinking'; on: boolean }
 
 // ---------- Roasting ----------
 
@@ -66,6 +68,31 @@ export const PERSONALITIES: { id: Personality; label: string }[] = [
   { id: 'gym_bro', label: 'Gym Bro' },
   { id: 'professor', label: 'Disappointed Professor' }
 ]
+
+// ---------- AI roasts ----------
+
+/** Where AI lines come from. 'off' = pre-written lines only. Cloud ('claude') is opt-in. */
+export type AiProvider = 'off' | 'ollama' | 'claude'
+export type RoastLanguage = 'english' | 'hinglish' | 'hindi'
+export type RoastIntensity = 'mild' | 'medium' | 'spicy'
+
+export interface AiSettings {
+  provider: AiProvider
+  /** Ollama model name, e.g. "llama3.2:3b". */
+  ollamaModel: string
+  /** Claude model id. */
+  claudeModel: string
+  language: RoastLanguage
+  intensity: RoastIntensity
+}
+
+export const DEFAULT_AI_SETTINGS: AiSettings = {
+  provider: 'ollama',
+  ollamaModel: 'llama3.2:3b',
+  claudeModel: 'claude-opus-5-5',
+  language: 'hinglish',
+  intensity: 'medium'
+}
 
 // ---------- Activity tracking ----------
 
