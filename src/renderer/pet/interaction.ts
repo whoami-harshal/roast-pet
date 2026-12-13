@@ -1,20 +1,30 @@
 import type { BlobPet } from './blob/blob-pet'
 import type { Behavior } from './behavior'
+import type { Speech } from './speech'
 
 const DRAG_THRESHOLD_PX = 4
-const DOUBLE_CLICK_MS = 320
+const MULTI_CLICK_MS = 320
 
 /**
- * Mouse handling for the pet window: click-through, click / double-click, and dragging.
+ * Mouse handling for the pet window: click-through, clicks (1: giggle, 2: spin, 3: onTripleClick),
+ * and dragging. The speech bubble handles its own clicks.
  *
  * The window ignores the mouse by default (clicks fall through to whatever is underneath).
  * Main streams the global cursor position to us; when the cursor is over the pet we tell main
  * to start taking clicks, and when it leaves we hand clicks back to the desktop.
  */
-export function setupInteraction(canvas: HTMLCanvasElement, pet: BlobPet, behavior: Behavior, wake: () => void): void {
+export function setupInteraction(
+  canvas: HTMLCanvasElement,
+  pet: BlobPet,
+  behavior: Behavior,
+  speech: Speech,
+  wake: () => void,
+  onTripleClick: () => void
+): void {
   const api = window.roastPet
   let interactive = false
   let lastClickAt = 0
+  let clickCount = 0
   let press: {
     pointerId: number
     downX: number
@@ -31,13 +41,21 @@ export function setupInteraction(canvas: HTMLCanvasElement, pet: BlobPet, behavi
     if (value === interactive) return
     interactive = value
     api.setInteractive(value)
-    pet.setHovered(value)
     wake()
+  }
+
+  /** The window takes clicks over the pet or the bubble; everywhere else they pass through. */
+  function updateHover(x: number, y: number): void {
+    const overPet = pet.hitTest(x, y)
+    const overBubble = !overPet && speech.hitTest(x, y)
+    pet.setHovered(overPet)
+    speech.setHovered(overBubble)
+    setInteractive(overPet || overBubble)
   }
 
   api.onCursor(({ x, y }) => {
     behavior.noteCursor(x, y)
-    if (!press) setInteractive(pet.hitTest(x, y))
+    if (!press) updateHover(x, y)
     wake()
   })
 
@@ -90,16 +108,14 @@ export function setupInteraction(canvas: HTMLCanvasElement, pet: BlobPet, behavi
       pet.release()
       if (!cancelled && e) {
         const now = performance.now()
-        if (now - lastClickAt < DOUBLE_CLICK_MS) {
-          pet.spin()
-          lastClickAt = 0
-        } else {
-          pet.poke(e.clientX, e.clientY)
-          lastClickAt = now
-        }
+        clickCount = now - lastClickAt < MULTI_CLICK_MS ? clickCount + 1 : 1
+        lastClickAt = now
+        if (clickCount === 1) pet.poke(e.clientX, e.clientY)
+        else if (clickCount === 2) pet.spin()
+        else if (clickCount === 3) onTripleClick()
       }
     }
-    if (e) setInteractive(pet.hitTest(e.clientX, e.clientY))
+    if (e) updateHover(e.clientX, e.clientY)
     wake()
   }
 

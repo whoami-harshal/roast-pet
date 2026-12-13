@@ -22,6 +22,18 @@ export function setPetMood(mood: Mood, holdMs?: number): void {
   sendPetCommand({ type: 'mood', mood, holdMs })
 }
 
+/** Make the pet say something in a speech bubble (queued if it is already talking). */
+export function petSay(text: string, mood?: Mood, afterMood?: Mood): void {
+  sendPetCommand({ type: 'say', text, mood, afterMood })
+}
+
+const soundOn = (): boolean => loadState().soundOn !== false
+
+function setSound(enabled: boolean): void {
+  updateState({ soundOn: enabled })
+  sendPetCommand({ type: 'sound', enabled })
+}
+
 // ---------- Placement ----------
 
 /** Keeps a window-sized rectangle fully inside a display's work area (never under the taskbar/dock). */
@@ -145,7 +157,16 @@ function devMenu(): MenuItemConstructorOptions[] {
       submenu: moods.map((mood) => ({ label: mood, click: () => setPetMood(mood, 6000) }))
     },
     { label: 'Test walk', click: () => sendPetCommand({ type: 'walk' }) },
-    { label: 'Test user away / back', click: () => toggleTestIdle() }
+    { label: 'Test user away / back', click: () => toggleTestIdle() },
+    {
+      label: 'Test speech',
+      click: () =>
+        petSay(
+          'Bhai, 47 minute se YouTube pe ho 😭 Sharma ji ka beta abhi bhi code kar raha hai. नमस्ते, wapas kaam pe chalo!',
+          'judging',
+          'laughing'
+        )
+    }
   ]
 }
 
@@ -190,7 +211,10 @@ export function createPetWindow(): BrowserWindow {
   win.setIgnoreMouseEvents(true, { forward: true })
 
   win.once('ready-to-show', () => win.showInactive())
-  win.webContents.on('did-finish-load', () => startCursorFeed(win))
+  win.webContents.on('did-finish-load', () => {
+    startCursorFeed(win)
+    sendPetCommand({ type: 'sound', enabled: soundOn() })
+  })
   win.on('closed', () => {
     stopCursorFeed()
     endDrag()
@@ -232,6 +256,7 @@ export function registerPetIpc(): void {
     const win = BrowserWindow.fromWebContents(e.sender)
     if (!win) return
     const template: MenuItemConstructorOptions[] = [
+      { label: 'Sound', type: 'checkbox', checked: soundOn(), click: (item) => setSound(item.checked) },
       { label: 'Settings…', click: () => openSettingsWindow() },
       { type: 'separator' },
       { label: 'Quit Roast Pet', click: () => app.quit() }

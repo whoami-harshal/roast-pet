@@ -49,6 +49,9 @@ export type PetCommand =
   | { type: 'mood'; mood: Mood; holdMs?: number }
   | { type: 'userIdle'; idle: boolean }
   | { type: 'walk' }
+  /** Speak in a bubble. mood shows while talking; afterMood briefly after (e.g. laughing after a roast). */
+  | { type: 'say'; text: string; mood?: Mood; afterMood?: Mood }
+  | { type: 'sound'; enabled: boolean }
 
 export interface AppInfo {
   name: string

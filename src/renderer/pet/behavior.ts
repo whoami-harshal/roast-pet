@@ -16,7 +16,8 @@ export class Behavior {
 
   constructor(
     private readonly pet: BlobPet,
-    private readonly wake: () => void
+    private readonly wake: () => void,
+    private readonly isTalking: () => boolean = () => false
   ) {
     setInterval(() => this.glanceAround(), 1800)
     this.scheduleWalk()
@@ -72,7 +73,7 @@ export class Behavior {
   private async tryWalk(): Promise<void> {
     this.scheduleWalk()
     const mood = this.pet.getMood()
-    if (this.userAway || this.pet.isBusy || (mood !== 'idle' && mood !== 'happy')) return
+    if (this.userAway || this.pet.isBusy || this.isTalking() || (mood !== 'idle' && mood !== 'happy')) return
 
     const placement = await window.roastPet.getPlacement()
     if (!placement) return

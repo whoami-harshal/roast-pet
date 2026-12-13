@@ -5,6 +5,8 @@ import { join } from 'node:path'
 /** Small app state persisted as JSON in the userData folder. Never leaves the device. */
 export interface AppState {
   petPosition?: { x: number; y: number }
+  /** Speech blips and other sounds. Defaults to on. */
+  soundOn?: boolean
 }
 
 const file = (): string => join(app.getPath('userData'), 'state.json')

@@ -3,6 +3,9 @@ import { IPC, type AppInfo } from '@shared/types'
 import { createPetWindow, getPetWindow, registerPetIpc, sendPetCommand } from './pet-window'
 import { openSettingsWindow } from './windows'
 
+// The pet's speech blips play without the user having clicked first.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
+
 // Only one pet at a time.
 if (!app.requestSingleInstanceLock()) {
   app.quit()

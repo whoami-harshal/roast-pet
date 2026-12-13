@@ -75,6 +75,7 @@ export class BlobPet {
   private bounceTimer = 0
   private particleClock = 0
   private steamSide = 1
+  private talk = 0 // mouth flap while speaking, decays to 0
 
   // Interaction.
   private hovered = false
@@ -102,6 +103,28 @@ export class BlobPet {
 
   getMood(): Mood {
     return this.mood
+  }
+
+  /** End a timed mood early and go back to the base mood. */
+  clearMood(): void {
+    this.moodUntil = 0
+    this.mood = this.baseMood
+    this.settled = false
+  }
+
+  /** Flap the mouth once (called as speech text appears). */
+  speakPulse(): void {
+    this.talk = 1
+  }
+
+  /** The outline colour of the mood the pet is in (or fading into), for matching UI like the bubble. */
+  accentColor(): string {
+    return css(MOODS[this.mood].palette.dark, 1)
+  }
+
+  /** Where the top of the pet's head is when resting, in window coordinates. */
+  restingHeadY(): number {
+    return this.groundY - this.body.height * this.puff
   }
 
   resize(width: number, height: number): void {
@@ -260,6 +283,7 @@ export class BlobPet {
 
     const gentle =
       !this.settled ||
+      this.talk > 0 ||
       this.blinkT >= 0 ||
       this.shake > 0.05 ||
       this.particles.hasFast ||
@@ -322,7 +346,14 @@ export class BlobPet {
       target.lidTop = Math.max(0, target.lidTop - 0.15)
     }
 
-    const k = approach(9, dt)
+    if (this.talk > 0) {
+      // Talking: the mouth opens and closes with the text.
+      this.talk = Math.max(0, this.talk - dt * 7)
+      target.mouthOpen = Math.max(target.mouthOpen, 0.12 + this.talk * 0.5)
+      target.mouthWidth = Math.max(target.mouthWidth, 7)
+    }
+
+    const k = approach(this.talk > 0 ? 18 : 9, dt)
     let change = 0
     for (const key of FACE_KEYS) {
       const next = lerp(this.face[key], target[key], k)
