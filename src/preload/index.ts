@@ -20,6 +20,7 @@ const api: RoastPetApi = {
   getPlacement: () => ipcRenderer.invoke(IPC.petGetPlacement),
   moveTo: (x, y) => ipcRenderer.send(IPC.petMoveTo, x, y),
   moveEnd: () => ipcRenderer.send(IPC.petMoveEnd),
+  poked: () => ipcRenderer.send(IPC.petPoked),
   getTodaySummary: () => ipcRenderer.invoke(IPC.activityTodaySummary)
 }
 

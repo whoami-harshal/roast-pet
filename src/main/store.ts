@@ -1,12 +1,17 @@
 import { app } from 'electron'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Personality } from '@shared/types'
 
 /** Small app state persisted as JSON in the userData folder. Never leaves the device. */
 export interface AppState {
   petPosition?: { x: number; y: number }
   /** Speech blips and other sounds. Defaults to on. */
   soundOn?: boolean
+  /** Who the pet is. 'mix' picks a different personality each time. */
+  personality?: Personality | 'mix'
+  /** Minimum minutes between roasts. */
+  roastCooldownMinutes?: number
   /** Date string of the last time the macOS permission help was shown (at most once a day). */
   macPermissionHelpShown?: string
 }

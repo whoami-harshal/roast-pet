@@ -23,6 +23,7 @@ export const IPC = {
   petGetPlacement: 'pet:get-placement',
   petMoveTo: 'pet:move-to',
   petMoveEnd: 'pet:move-end',
+  petPoked: 'pet:poked',
   activityTodaySummary: 'activity:today-summary'
 } as const
 
@@ -53,6 +54,18 @@ export type PetCommand =
   /** Speak in a bubble. mood shows while talking; afterMood briefly after (e.g. laughing after a roast). */
   | { type: 'say'; text: string; mood?: Mood; afterMood?: Mood }
   | { type: 'sound'; enabled: boolean }
+
+// ---------- Roasting ----------
+
+export type Personality = 'savage' | 'wholesome' | 'desi_mom' | 'gym_bro' | 'professor'
+
+export const PERSONALITIES: { id: Personality; label: string }[] = [
+  { id: 'savage', label: 'Savage' },
+  { id: 'wholesome', label: 'Wholesome' },
+  { id: 'desi_mom', label: 'Desi Mom' },
+  { id: 'gym_bro', label: 'Gym Bro' },
+  { id: 'professor', label: 'Disappointed Professor' }
+]
 
 // ---------- Activity tracking ----------
 
@@ -99,6 +112,8 @@ export interface RoastPetApi {
   moveTo: (x: number, y: number) => void
   /** Finished moving: main settles the pet on screen and saves the position. */
   moveEnd: () => void
+  /** The user triple-clicked the pet: main replies with a line. */
+  poked: () => void
   /** Today's screen time per app/site and category (local data only). */
   getTodaySummary: () => Promise<DaySummary>
 }

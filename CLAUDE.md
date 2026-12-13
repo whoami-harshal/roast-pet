@@ -62,6 +62,22 @@ format.ts           durations and one-line summaries
 - Both native modules use Node-API prebuilds (no Electron rebuild needed). get-windows is ESM-only: load it with `await import('get-windows')`.
 - `getTodaySummary()` in db.ts, also over IPC as `window.roastPet.getTodaySummary()`.
 
+## Roasting (src/main/roast)
+
+```
+rules.ts     RulesEngine: activity samples -> Trigger (distracted_long, app_switching, late_night,
+             welcome_back, productive_session, repeat_site; plus 'poked' from triple-clicks). Thresholds in RULES.
+roaster.ts   Roaster: cooldowns, personality ('mix' = random each time), picks a line, says it with a mood
+lines.json   176 pre-written lines: trigger -> personality -> lines; placeholders {app} {minutes} {time} {count}
+lines.ts     fillLine / pickLine (avoids recent repeats) / moodFor (face per trigger and personality)
+```
+
+- Flow: tracker 'sample'/'back' -> RulesEngine -> 'trigger' -> Roaster.react() -> petSay().
+- Rate limits: one roast per `roastCooldownMinutes` (default 15, in state.json), praise/welcome at most every 10 min, and 90 s minimum between any two reactions. Pokes only have a 4 s cooldown. `Roaster.pauseUntil()` is the hook for snooze/quiet hours.
+- Personalities: savage, wholesome, desi_mom, gym_bro, professor (`PERSONALITIES` in shared/types). Chosen from the pet's right-click menu for now.
+- Lines must stay funny, never hurtful: no jokes about looks, bodies, family, health or anything sensitive. Every trigger x personality needs at least 5 lines, and only placeholders that trigger provides.
+- Dev builds: right-click the pet > Test roast > (trigger) fires one immediately, ignoring cooldowns.
+
 ## The pet (src/renderer/pet)
 
 ```
@@ -71,10 +87,9 @@ blob/softbody.ts  spring-linked outline points = the jelly wobble
 blob/face.ts      eyes, lids, brows, mouth, blush
 blob/moods.ts     per-mood colours, face shapes, breathing, puff, shake
 blob/particles.ts steam, zzz, sparkles, slime drops, "hehe"
-interaction.ts  click-through, click (giggle), double click (spin), triple click (test line), drag + drop
+interaction.ts  click-through, click (giggle), double click (spin), triple click (asks main for a "poked" line), drag + drop
 speech.ts       speech bubble: say(text, mood, { afterMood }), typewriter, auto-fit, auto-hide, queue
 sound.ts        synthesized speech blips (Web Audio, no files); muted via the right-click "Sound" toggle
-test-lines.ts   TEMPORARY triple-click lines (Step 6 replaces with the roast library)
 behavior.ts     autonomous: glance around, hop-walk along the screen bottom, sleepy when user away
 loop.ts         adaptive render loop
 ```

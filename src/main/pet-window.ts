@@ -1,5 +1,5 @@
 import { app, BrowserWindow, ipcMain, Menu, screen, type MenuItemConstructorOptions, type Rectangle } from 'electron'
-import { IPC, PET_WINDOW, type Mood, type PetCommand, type PetPlacement } from '@shared/types'
+import { IPC, PERSONALITIES, PET_WINDOW, type Mood, type PetCommand, type PetPlacement } from '@shared/types'
 import { getTodaySummary } from './activity/db'
 import { describeDay } from './activity/format'
 import { loadState, updateState } from './store'
@@ -150,10 +150,25 @@ function stopCursorFeed(): void {
   cursorTimer = null
 }
 
+/** Hooks the rest of the app plugs into the pet window (keeps this module free of roast logic). */
+export interface PetHooks {
+  /** The user triple-clicked the pet. */
+  onPoked: () => void
+  /** Dev menu: names of roast triggers, and how to fire one. */
+  testTriggers: string[]
+  fireTestTrigger: (id: string) => void
+}
+
+let hooks: PetHooks | null = null
+
 // Development-only menu items for trying out moods and behaviours.
 function devMenu(): MenuItemConstructorOptions[] {
   const moods: Mood[] = ['idle', 'happy', 'judging', 'laughing', 'angry', 'sleepy']
   return [
+    {
+      label: 'Test roast',
+      submenu: (hooks?.testTriggers ?? []).map((id) => ({ label: id, click: () => hooks?.fireTestTrigger(id) }))
+    },
     {
       label: 'Test mood (6 s)',
       submenu: moods.map((mood) => ({ label: mood, click: () => setPetMood(mood, 6000) }))
@@ -228,7 +243,28 @@ export function createPetWindow(): BrowserWindow {
   return win
 }
 
-export function registerPetIpc(): void {
+function personalityMenu(): MenuItemConstructorOptions {
+  const current = loadState().personality ?? 'mix'
+  return {
+    label: 'Personality',
+    submenu: [
+      { label: 'Mix (surprise me)', type: 'radio', checked: current === 'mix', click: () => updateState({ personality: 'mix' }) },
+      { type: 'separator' },
+      ...PERSONALITIES.map(
+        (p): MenuItemConstructorOptions => ({
+          label: p.label,
+          type: 'radio',
+          checked: current === p.id,
+          click: () => updateState({ personality: p.id })
+        })
+      )
+    ]
+  }
+}
+
+export function registerPetIpc(petHooks: PetHooks): void {
+  hooks = petHooks
+  ipcMain.on(IPC.petPoked, () => hooks?.onPoked())
   ipcMain.on(IPC.petSetInteractive, (e, interactive: boolean) => {
     const win = BrowserWindow.fromWebContents(e.sender)
     if (!win || win !== getPetWindow()) return
@@ -259,6 +295,7 @@ export function registerPetIpc(): void {
     const win = BrowserWindow.fromWebContents(e.sender)
     if (!win) return
     const template: MenuItemConstructorOptions[] = [
+      personalityMenu(),
       { label: 'Sound', type: 'checkbox', checked: soundOn(), click: (item) => setSound(item.checked) },
       { label: 'Settings…', click: () => openSettingsWindow() },
       { type: 'separator' },

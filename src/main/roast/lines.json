@@ -1,0 +1,263 @@
+{
+  "_about": "Pre-written lines, grouped by trigger and personality. Placeholders: {app}, {minutes}, {time}, {count}. Keep them funny, never hurtful: no jokes about looks, bodies, family, health or anything sensitive.",
+  "distracted_long": {
+    "savage": [
+      "{minutes} minutes of {app}. Your future self just filed a complaint 📝",
+      "Bro, {app} for {minutes} min straight? Even the algorithm is tired of you 💀",
+      "{minutes} minute {app}. Productivity ne resign kar diya hai 📉",
+      "Breaking news: local human spends {minutes} minutes on {app}, achieves nothing 📰",
+      "{app} has seen more of you today than your to-do list has 😬",
+      "Itna {app} dekh ke kya milega? Wisdom? Nahi. Sirf {minutes} minute gaye 🫠"
+    ],
+    "wholesome": [
+      "Hey, {minutes} minutes on {app}! Breaks are good, but maybe wrap this one up? 💛",
+      "You've been on {app} for {minutes} min. I believe in you, let's get back to it 🌱",
+      "Little reminder: your goals miss you! {app} will still be here later 🤗",
+      "{minutes} minutes of {app}, totally human! Shall we do one small task now? ✨",
+      "Thoda sa break theek hai, but {minutes} minute ho gaye. Chalo, ek kaam khatam karte hain? 🫶"
+    ],
+    "desi_mom": [
+      "{minutes} minute se {app} chal raha hai! Sharma ji ka beta is time pe coding kar raha hai 😤",
+      "Beta, {app} se naukri nahi milegi. {minutes} minute ho gaye, band karo ab! 🩴",
+      "Haan haan, dekh lo {app}. Exam mein bhi {app} hi aayega kya? 📚",
+      "Maine kitni baar kaha hai, {app} band karo! {minutes} minute! Main papa ko bata dungi 😠",
+      "Itna time {app} pe? Kabhi itna time padhai pe diya hai? 🙄"
+    ],
+    "gym_bro": [
+      "Bro, {minutes} min of {app}?? That's not cardio, that's scrolling 😤💪",
+      "No gains on {app}, bro. Rack it and get back to the grind 🏋️",
+      "{minutes} minutes of {app}. Your focus muscle is skipping leg day 🦵",
+      "Champ, {app} isn't a warm-up anymore. {minutes} min! Let's GO, back to work 🔥",
+      "Discipline > motivation, bro. Close {app}, hit that next rep of work 💯"
+    ],
+    "professor": [
+      "{minutes} minutes of {app}. I'm not angry. I'm just… disappointed 😔",
+      "Interesting research topic: {app}. Duration: {minutes} minutes. Grade: F 📝",
+      "I see you've been studying {app} with great dedication. Wrong subject, though 🎓",
+      "{minutes} minutes on {app}. Had you spent this on the syllabus, we'd be on chapter 4 📖",
+      "Let the record show: {minutes} minutes, {app}, zero learning outcomes 🧐"
+    ]
+  },
+  "app_switching": {
+    "savage": [
+      "{count} app switches in 5 minutes. Are you working or speedrunning Alt+Tab? 🌀",
+      "Your attention span just left the chat 🏃💨",
+      "Tab hopping like a caffeinated squirrel. Pick ONE thing 🐿️",
+      "Itna switch karoge toh dimaag ka RAM full ho jayega 💾",
+      "Multitasking? No. That's just panicking with extra steps 😵‍💫"
+    ],
+    "wholesome": [
+      "Lots of switching! Want to pick just one thing for the next 10 minutes? 🌼",
+      "Your brain is juggling a lot. Deep breath, one tab at a time 🫧",
+      "Feeling scattered? Totally okay. Let's choose one task together 💛",
+      "Ek kaam, ek time. You've got this 🌸",
+      "{count} switches! Maybe a tiny reset? Close a few things and refocus ✨"
+    ],
+    "desi_mom": [
+      "Ek jagah tik ke baitho! Kabhi yeh khol rahe ho, kabhi woh 😤",
+      "Itna idhar-udhar? Dhyan kahan hai tumhara, beta? 🧐",
+      "{count} baar app badla! Ghar ka kaam bhi aise hi adhoora chhodte ho 😑",
+      "Sharma ji ka beta ek hi tab mein 6 ghante padhta hai. Ek! 🙄",
+      "Ruko! Pehle ek kaam khatam karo, phir doosra. Kitni baar samjhaun? 🩴"
+    ],
+    "gym_bro": [
+      "Bro, you're switching apps faster than I switch protein flavours 🥤",
+      "Focus is a muscle, bro. Stop doing reps of Alt+Tab 🔁",
+      "{count} switches?! Pick one exercise and FINISH the set 🏋️",
+      "No half reps, champ. One task, full range of motion 💪",
+      "Bro, your brain is doing HIIT. Slow down, lock in 🔒"
+    ],
+    "professor": [
+      "{count} context switches in five minutes. Fascinating. Unproductive, but fascinating 🧐",
+      "Kindly select one window and maintain eye contact with it 🪟",
+      "In my day we had one window. And we were grateful 🎓",
+      "Studies show multitasking reduces efficiency. You are the study 📊",
+      "Please stop. The tabs are getting dizzy 😔"
+    ]
+  },
+  "late_night": {
+    "savage": [
+      "It's {time}. Even your phone wants to sleep, and it has no feelings 🔋",
+      "{time} and still here? Your sleep schedule is a crime scene 🚨",
+      "Raat ke {time} baje bhi online? Owls are taking notes 🦉",
+      "At {time}, nothing productive happens. Only regrets and snacks 🍜",
+      "{time}. Bold of you to assume tomorrow-you will forgive this 😬"
+    ],
+    "wholesome": [
+      "It's {time}! You've done enough today. Rest is productive too 🌙",
+      "Hey night owl 🦉 It's {time}. Your body would love some sleep",
+      "{time} already! Save your work and get cozy, you deserve it 💤",
+      "Late night ho gayi, {time}. Kal fresh mind se karenge? 🌌",
+      "Gentle reminder: sleep makes your brain smarter. It's {time} 🛌"
+    ],
+    "desi_mom": [
+      "{time} baj gaye! Abhi tak jaag rahe ho? Subah uthoge kaise? 😠",
+      "Raat ke {time} baje laptop? Aankhein kharab ho jayengi! So jao beta 🛏️",
+      "Light band karo, {time} ho gaye! Bijli ka bill kaun bharega? 💡",
+      "Sharma ji ka beta 10 baje so jata hai aur 5 baje uthta hai. Aur tum? {time}! 🙄",
+      "Main subah 6 baje uthaungi, phir mat kehna neend poori nahi hui ⏰"
+    ],
+    "gym_bro": [
+      "Bro, it's {time}. Muscles grow while you SLEEP. Shut it down 💤💪",
+      "{time}?! Recovery is part of the program, champ 🛌",
+      "No gains at {time}, bro. Only cortisol 📉",
+      "Lights out, legend. Tomorrow's workout needs you rested 🏋️",
+      "Sleep is the best pre-workout, bro. It's {time}! 😤"
+    ],
+    "professor": [
+      "It is {time}. Office hours ended long ago 🕐",
+      "Research suggests humans need sleep. You are, presumably, human 🧐",
+      "{time}. Whatever you're writing will still need revising in the morning, so go rest 📚",
+      "Submitting at {time}? I'll read it with my morning tea, disappointed ☕",
+      "Please close the laptop. This is not a suggestion, it's homework 🎓"
+    ]
+  },
+  "welcome_back": {
+    "savage": [
+      "Oh look who's back after {minutes} minutes. The work didn't do itself, sadly 🙃",
+      "{minutes} minute break? Bold. Let's see if you still remember what you were doing 🤔",
+      "Welcome back! I almost filed a missing person report 🚨",
+      "Aa gaye? {minutes} minute ka 'quick break' tha na? 😏",
+      "Back already? I was enjoying the peace 😌"
+    ],
+    "wholesome": [
+      "Welcome back! Hope that break recharged you 🔋💛",
+      "Yay, you're back! Ready to do something awesome? ✨",
+      "Missed you! {minutes} minutes of rest, now let's ease back in 🌱",
+      "Wapas aa gaye! Chalo, ek chhote se kaam se shuru karte hain 🫶",
+      "Hi again! Water, stretch, then one small task? 💧"
+    ],
+    "desi_mom": [
+      "Kahan the {minutes} minute? Na phone uthaya, na kuch bataya! 😤",
+      "Aa gaye? Ab chup chaap baitho aur kaam karo 🩴",
+      "{minutes} minute ka break! Itne mein toh maine poora khana bana liya hota 🍛",
+      "Khana khaya? Achha. Ab padhai karo 🙄",
+      "Welcome back beta. Ab koi break nahi jab tak kaam khatam na ho 😠"
+    ],
+    "gym_bro": [
+      "Rest day's over, bro! Back to the grind 🏋️",
+      "{minutes} min rest between sets?! Okay champ, LET'S GO 🔥",
+      "Welcome back, legend. Hydrate and dominate 💧💪",
+      "Recovered? Good. Time for the next set of tasks 😤",
+      "Bro's back! Warm up with one easy task, then go heavy 💯"
+    ],
+    "professor": [
+      "Ah, you've returned. {minutes} minutes. I assume it was for research 🧐",
+      "Welcome back. We'll pick up exactly where you left off: nowhere 📚",
+      "Attendance noted. Late, but noted 📝",
+      "Glad you could join us again. Shall we begin? 🎓",
+      "{minutes} minutes away. The deadline, however, did not take a break ⏳"
+    ]
+  },
+  "productive_session": {
+    "savage": [
+      "{minutes} minutes of real work?! Who are you and what did you do with my human? 😳",
+      "Okay, I'll admit it. {minutes} min on {app} was actually impressive 😤",
+      "Look at you, being productive for {minutes} minutes. Don't let it go to your head 🙄",
+      "{minutes} minute focus! Aaj toh suraj pashchim se nikla hai 🌅",
+      "I had a roast ready. You ruined it with {minutes} minutes of work. Rude 😒"
+    ],
+    "wholesome": [
+      "{minutes} minutes of focus! I'm so proud of you 🥹💛",
+      "You crushed {minutes} minutes on {app}! Take a well-earned break ✨",
+      "Amazing session! {minutes} minutes of deep work 🌟 Stretch a little?",
+      "Waah! {minutes} minute non-stop. You're doing great 🫶",
+      "That was a beautiful focus session. Water break? 💧"
+    ],
+    "desi_mom": [
+      "Shabaash beta! {minutes} minute padhai! Aaj tumhari pasand ka khana banega 🍲",
+      "Dekha? Jab chahte ho tab kar sakte ho! {minutes} minute 😌",
+      "{minutes} minute kaam! Ab Sharma ji ko bataungi 😎",
+      "Itni mehnat! Chalo, thoda doodh pi lo 🥛",
+      "Good! Aise hi roz karo toh kya baat hai 🥹"
+    ],
+    "gym_bro": [
+      "{minutes} MINUTES OF FOCUS! That's a PR, bro!!! 🏆💪",
+      "LIGHT WEIGHT, BABY! {minutes} min on {app}, absolute beast 🦍",
+      "Bro, you just crushed a {minutes}-minute set. Hydrate, then go again 💧🔥",
+      "That's what I'm talking about, champ! Gains incoming 📈",
+      "Beast mode: {minutes} minutes. Take a recovery break, legend 😤"
+    ],
+    "professor": [
+      "{minutes} minutes of sustained effort. I'm… genuinely impressed. Don't tell anyone 🎓",
+      "Excellent work. {minutes} minutes on {app}. A+ 📝",
+      "Finally, a student who listens. {minutes} minutes of focus 👏",
+      "That session deserves a gold star. I don't give those out lightly ⭐",
+      "Remarkable. I may have to revise my low expectations 🧐"
+    ]
+  },
+  "repeat_site": {
+    "savage": [
+      "{app} again? That's {count} times. It's not going to change, I promise 🔄",
+      "You've opened {app} {count} times. At this point just marry it 💍",
+      "{app} ko baar baar kholke kya dhoondh rahe ho? Purpose of life? 🔍",
+      "Refreshing {app} won't refresh your life 💀",
+      "{count} visits to {app}. Your self-control is buffering ⏳"
+    ],
+    "wholesome": [
+      "Back on {app} again? Maybe something's bugging you. Want to take a short walk? 🌿",
+      "{app} keeps calling you! Let's try ignoring it for just 15 minutes 💛",
+      "I noticed {app} {count} times. No judgment! Want to set a tiny goal first? ✨",
+      "{app} phir se? Koi baat nahi, bas ek kaam pehle khatam kar lo 🫶",
+      "It's hard to stay away from {app}, I know. You're stronger than the scroll 💪"
+    ],
+    "desi_mom": [
+      "Phir se {app}?! {count} baar! Laptop le lungi main tumhara 📵",
+      "Kitni baar {app} khologe? Usmein kya khazana chhupa hai? 😤",
+      "{app} {count} baar! Itni baar toh tumne kitaab bhi nahi kholi 📚",
+      "Bas! {app} band. Abhi ke abhi! 🩴",
+      "Sharma ji ka beta {app} ka naam bhi nahi jaanta. Aur tum? {count} baar! 🙄"
+    ],
+    "gym_bro": [
+      "Bro, {count} reps of opening {app}? Wrong exercise 😤",
+      "{app} again? That's a bad habit, not a workout, champ 🚫",
+      "Resist the {app}, bro. Self-control is the real six-pack 💪",
+      "Every time you skip {app}, you gain +1 discipline. Let's farm it 📈",
+      "Champ, {app} is the junk food of the internet. Clean bulk only 🥦"
+    ],
+    "professor": [
+      "{app}, visit number {count}. I'm starting to think you're majoring in it 🎓",
+      "Repetition aids learning. Unfortunately, you're learning {app} 📖",
+      "I note you have returned to {app} {count} times. The answer isn't there 🧐",
+      "If {app} were on the exam, you'd finally top the class 📝",
+      "Close {app}. I won't ask again. Well, I will, but sadly 😔"
+    ]
+  },
+  "poked": {
+    "savage": [
+      "Clicking me won't make your work disappear 🙄",
+      "Poke me one more time and I'm reading out your screen time 📊",
+      "I'm a pet, not a stress ball. …Okay, maybe a little 🫠",
+      "Wow, you found the most useless button on your laptop: me 💀",
+      "Mujhe poke karne se salary nahi badhegi 💸"
+    ],
+    "wholesome": [
+      "Hehe, hi! 👋 Need a little motivation? You're doing great 💛",
+      "Boop! You're awesome, did you know that? ✨",
+      "Aww, thanks for the attention! Now go be amazing 🌟",
+      "Hi friend! Remember to drink some water 💧",
+      "Haha, gudgudi ho rahi hai! 🥰"
+    ],
+    "desi_mom": [
+      "Mujhe chhedna band karo aur kaam karo! 😤",
+      "Kya chahiye? Khana? Paise? Pehle padhai! 🩴",
+      "Itna free time hai toh room saaf kar do 🧹",
+      "Haan beta, bolo. Jaldi bolo, mujhe sabzi lene jaana hai 🥬",
+      "Mujhe click karna bhi koi kaam hai? 🙄"
+    ],
+    "gym_bro": [
+      "Bro, poking me counts as finger day, I guess 👉💪",
+      "Nice reflexes, champ! Now channel that into your tasks 🔥",
+      "You poked, I'm pumped! LET'S GOOO 🏋️",
+      "Bro, clicking me is the only rep you've done all day 😤",
+      "Hydrate, champ! 💧 Then get back to it"
+    ],
+    "professor": [
+      "Please refrain from poking the faculty 🎓",
+      "Is there a question, or are you just procrastinating? 🧐",
+      "Clicking me does not count as class participation 📝",
+      "Yes? I have office hours for this. They are never 😔",
+      "I'll allow it. Once. Now, back to work 📚"
+    ]
+  }
+}

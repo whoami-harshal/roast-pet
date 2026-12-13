@@ -2,7 +2,9 @@ import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { IPC, type AppInfo } from '@shared/types'
 import { getTodaySummary } from './activity/db'
 import { explainMissingMacPermissions } from './activity/mac-permissions'
-import { ActivityTracker } from './activity/tracker'
+import { ActivityTracker, AWAY_AFTER_S } from './activity/tracker'
+import { Roaster } from './roast/roaster'
+import { RulesEngine, TRIGGER_IDS, clockTime, type Trigger, type TriggerId } from './roast/rules'
 import { createPetWindow, getPetWindow, petSay, registerPetIpc, sendPetCommand } from './pet-window'
 import { openSettingsWindow } from './windows'
 
@@ -22,15 +24,33 @@ function registerIpc(): void {
     platform: process.platform
   }))
   ipcMain.handle(IPC.activityTodaySummary, () => getTodaySummary())
-  registerPetIpc()
+  registerPetIpc({
+    onPoked: () => roaster.react({ id: 'poked', vars: {} }),
+    testTriggers: TRIGGER_IDS,
+    fireTestTrigger: (id) => roaster.react(sampleTrigger(id as TriggerId), true)
+  })
 }
 
 export const tracker = new ActivityTracker()
+const rules = new RulesEngine()
+export const roaster = new Roaster((text, mood, afterMood) => petSay(text, mood, afterMood))
+
+/** Example values for the dev menu's "Test roast" items. */
+function sampleTrigger(id: TriggerId): Trigger {
+  const top = getTodaySummary().entries[0]
+  return { id, vars: { app: top?.name ?? 'YouTube', minutes: 27, time: clockTime(Date.now()), count: 6 } }
+}
 
 function startTracking(): void {
   // The pet dozes off while you're away and wakes up when you're back.
   tracker.on('away', () => sendPetCommand({ type: 'userIdle', idle: true }))
-  tracker.on('back', () => sendPetCommand({ type: 'userIdle', idle: false }))
+  tracker.on('back', (awaySeconds) => {
+    sendPetCommand({ type: 'userIdle', idle: false })
+    rules.onBack(awaySeconds, AWAY_AFTER_S)
+  })
+  // Activity -> rules decide something happened -> roaster decides whether and what to say.
+  tracker.on('sample', (sample) => rules.onSample(sample))
+  rules.on('trigger', (trigger) => roaster.react(trigger))
   void tracker.start()
   // On a Mac without the needed permissions, explain once the pet has appeared.
   setTimeout(() => void explainMissingMacPermissions((text) => petSay(text, 'sleepy')), 4000)

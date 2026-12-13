@@ -5,7 +5,6 @@ import { setupInteraction } from './interaction'
 import { startRenderLoop } from './loop'
 import { Blipper } from './sound'
 import { Speech } from './speech'
-import { TEST_LINES } from './test-lines'
 
 const canvas = document.getElementById('pet') as HTMLCanvasElement
 const pet = new BlobPet()
@@ -20,13 +19,8 @@ export function say(text: string, mood?: Mood, afterMood?: Mood): void {
   wake()
 }
 
-// TEMPORARY (Step 4 test): triple-click the pet for a random line.
-function sayTestLine(): void {
-  const line = TEST_LINES[Math.floor(Math.random() * TEST_LINES.length)]
-  say(line.text, line.mood, line.afterMood)
-}
-
-setupInteraction(canvas, pet, behavior, speech, wake, sayTestLine)
+// Triple-click: the pet answers with a line from the roast library (picked in main).
+setupInteraction(canvas, pet, behavior, speech, wake, () => window.roastPet.poked())
 
 window.roastPet.onCommand((command) => {
   switch (command.type) {
