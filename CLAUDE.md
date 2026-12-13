@@ -16,8 +16,10 @@ The step-by-step build plan is in `Roast-Pet-Claude-Code-Prompts.md`. We build o
 ```
 src/
   main/        Main process: app lifecycle, windows, tray, activity tracker, IPC handlers
-    index.ts     entry point
-    windows.ts   creates the pet and settings windows
+    index.ts       entry point
+    pet-window.ts  transparent always-on-top pet window: click-through, dragging, placement, cursor feed
+    windows.ts     shared window helpers + the settings window
+    store.ts       small JSON state in userData (e.g. the pet's last position)
   preload/     The only bridge between renderers and main (contextBridge -> window.roastPet)
   renderer/    Vite root; one folder per window (multi-page build)
     pet/         the pet overlay window (canvas pet, speech bubbles)
@@ -32,6 +34,13 @@ out/           Build output (generated, git-ignored)
 - `npm run dev` – run the app with hot reload
 - `npm run build` – production build into `out/`
 - `npm run typecheck` – type-check main/preload and renderers
+
+## How the pet window works
+
+- The pet window (`PET_WINDOW` in `src/shared/types.ts`, 300×300) is transparent and ignores the mouse by default, so clicks fall through to the desktop.
+- `setIgnoreMouseEvents({ forward: true })` does **not** reliably deliver mouse moves on Windows, so don't rely on it. Instead main polls `screen.getCursorScreenPoint()` (~30 Hz, only sending when it changes) and sends it to the pet page as `IPC.petCursor`. The page hit-tests the pet and calls `setInteractive(true/false)`.
+- Dragging is done by main: on `dragStart` it follows the global cursor until `dragEnd`, then clamps the pet onto the nearest screen's work area and saves the position.
+- The pet page's hit test (`PetView.hitTest`) must match the drawn shape; the Step 3 pet must provide one.
 
 ## Rules
 

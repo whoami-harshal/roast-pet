@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { IPC, type AppInfo } from '@shared/types'
-import { createPetWindow, openSettingsWindow } from './windows'
+import { createPetWindow, getPetWindow, registerPetIpc } from './pet-window'
+import { openSettingsWindow } from './windows'
 
 // Only one pet at a time.
 if (!app.requestSingleInstanceLock()) {
@@ -14,9 +15,13 @@ function registerIpc(): void {
     version: app.getVersion(),
     platform: process.platform
   }))
+  registerPetIpc()
 }
 
 app.whenReady().then(() => {
+  // The pet lives on the desktop, not in the dock. (The tray icon comes in Step 8.)
+  if (process.platform === 'darwin') app.dock?.hide()
+
   registerIpc()
   createPetWindow()
 
@@ -31,16 +36,17 @@ app.whenReady().then(() => {
     })
   })
 
-  // macOS: re-create the pet when the dock icon is clicked and no windows are open.
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createPetWindow()
+    if (!getPetWindow()) createPetWindow()
   })
 })
 
 app.on('second-instance', () => {
-  BrowserWindow.getAllWindows()[0]?.focus()
+  const pet = getPetWindow()
+  if (pet) pet.showInactive()
+  else if (app.isReady()) createPetWindow()
 })
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
-})
+// Closing only the settings window doesn't fire this (the pet is still open). It fires when the
+// pet is gone too, and with no dock icon or tray yet there is nothing left to bring it back, so quit.
+app.on('window-all-closed', () => app.quit())

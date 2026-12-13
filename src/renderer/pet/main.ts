@@ -1,8 +1,6 @@
-const info = document.getElementById('info')!
-const button = document.getElementById('open-settings')!
+import { setupInteraction } from './interaction'
+import { createPlaceholderPet } from './placeholder'
 
-button.addEventListener('click', () => window.roastPet.openSettings())
-
-window.roastPet.getAppInfo().then(({ name, version, platform }) => {
-  info.textContent = `${name} v${version} · ${platform}`
-})
+const canvas = document.getElementById('pet') as HTMLCanvasElement
+const pet = createPlaceholderPet(canvas)
+setupInteraction(canvas, pet)

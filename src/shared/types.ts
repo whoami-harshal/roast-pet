@@ -3,11 +3,29 @@
 /** The pet's emotional state. Drives colour, face and animation. */
 export type Mood = 'idle' | 'happy' | 'judging' | 'laughing' | 'angry' | 'sleepy'
 
+/**
+ * Size of the transparent pet window, in device-independent pixels.
+ * The pet sits near the bottom; the space above it is reserved for speech bubbles.
+ * The window is click-through everywhere except over the pet itself.
+ */
+export const PET_WINDOW = { width: 300, height: 300 } as const
+
 /** IPC channel names, kept in one place so main and preload never drift apart. */
 export const IPC = {
   openSettings: 'app:open-settings',
-  getAppInfo: 'app:get-info'
+  getAppInfo: 'app:get-info',
+  petSetInteractive: 'pet:set-interactive',
+  petDragStart: 'pet:drag-start',
+  petDragEnd: 'pet:drag-end',
+  petContextMenu: 'pet:context-menu',
+  petCursor: 'pet:cursor'
 } as const
+
+/** Global cursor position, relative to the pet window's top-left corner (may be outside it). */
+export interface CursorPoint {
+  x: number
+  y: number
+}
 
 export interface AppInfo {
   name: string
@@ -19,4 +37,12 @@ export interface AppInfo {
 export interface RoastPetApi {
   openSettings: () => void
   getAppInfo: () => Promise<AppInfo>
+  /** true while the cursor is over the pet: the window takes mouse clicks. false: clicks pass through. */
+  setInteractive: (interactive: boolean) => void
+  /** Start moving the pet window with the cursor (main process follows the cursor until dragEnd). */
+  dragStart: () => void
+  dragEnd: () => void
+  showContextMenu: () => void
+  /** Called whenever the cursor moves anywhere on screen. Returns an unsubscribe function. */
+  onCursor: (callback: (point: CursorPoint) => void) => () => void
 }

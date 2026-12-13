@@ -1,0 +1,34 @@
+import { app } from 'electron'
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+/** Small app state persisted as JSON in the userData folder. Never leaves the device. */
+export interface AppState {
+  petPosition?: { x: number; y: number }
+}
+
+const file = (): string => join(app.getPath('userData'), 'state.json')
+
+let cache: AppState | null = null
+
+export function loadState(): AppState {
+  if (cache) return cache
+  try {
+    cache = existsSync(file()) ? (JSON.parse(readFileSync(file(), 'utf8')) as AppState) : {}
+  } catch {
+    cache = {} // Corrupt file: start fresh rather than crash.
+  }
+  return cache
+}
+
+export function updateState(patch: Partial<AppState>): void {
+  cache = { ...loadState(), ...patch }
+  try {
+    // Write to a temp file then rename, so a crash mid-write can't corrupt the state.
+    const tmp = `${file()}.tmp`
+    writeFileSync(tmp, JSON.stringify(cache, null, 2))
+    renameSync(tmp, file())
+  } catch (err) {
+    console.error('Failed to save state', err)
+  }
+}

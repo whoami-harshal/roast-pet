@@ -1,0 +1,185 @@
+import { app, BrowserWindow, ipcMain, Menu, screen, type Rectangle } from 'electron'
+import { IPC, PET_WINDOW } from '@shared/types'
+import { loadState, updateState } from './store'
+import { loadPage, openSettingsWindow, secureWebPreferences } from './windows'
+
+const isMac = process.platform === 'darwin'
+const isWindows = process.platform === 'win32'
+
+let petWindow: BrowserWindow | null = null
+
+export function getPetWindow(): BrowserWindow | null {
+  return petWindow && !petWindow.isDestroyed() ? petWindow : null
+}
+
+// ---------- Placement ----------
+
+/** Keeps a window-sized rectangle fully inside a display's work area (never under the taskbar/dock). */
+function clampToWorkArea(x: number, y: number, area: Rectangle): { x: number; y: number } {
+  return {
+    x: Math.round(Math.min(Math.max(x, area.x), area.x + area.width - PET_WINDOW.width)),
+    y: Math.round(Math.min(Math.max(y, area.y), area.y + area.height - PET_WINDOW.height))
+  }
+}
+
+/** Where the pet should be: its saved spot if that is still on a connected screen, else bottom-right of the primary screen. */
+function initialPosition(): { x: number; y: number } {
+  const saved = loadState().petPosition
+  if (saved) {
+    const center = { x: saved.x + PET_WINDOW.width / 2, y: saved.y + PET_WINDOW.height / 2 }
+    const onScreen = screen.getAllDisplays().some((d) => {
+      const a = d.workArea
+      return center.x >= a.x && center.x < a.x + a.width && center.y >= a.y && center.y < a.y + a.height
+    })
+    if (onScreen) return clampToWorkArea(saved.x, saved.y, screen.getDisplayNearestPoint(center).workArea)
+  }
+  const area = screen.getPrimaryDisplay().workArea
+  return clampToWorkArea(area.x + area.width - PET_WINDOW.width - 40, area.y + area.height, area)
+}
+
+/** Moves the window with an explicit size. setPosition alone can resize the window when crossing mixed-DPI monitors on Windows. */
+function placeAt(win: BrowserWindow, x: number, y: number): void {
+  win.setBounds({ x: Math.round(x), y: Math.round(y), ...PET_WINDOW })
+}
+
+/** Pulls the pet fully onto the nearest screen. Used after a drag and when monitors change. */
+function settleOnScreen(save: boolean): void {
+  const win = getPetWindow()
+  if (!win) return
+  const [x, y] = win.getPosition()
+  const center = { x: x + PET_WINDOW.width / 2, y: y + PET_WINDOW.height / 2 }
+  const pos = clampToWorkArea(x, y, screen.getDisplayNearestPoint(center).workArea)
+  placeAt(win, pos.x, pos.y)
+  if (save) updateState({ petPosition: pos })
+}
+
+// ---------- Dragging ----------
+// The main process follows the global cursor while dragging. This keeps up with fast
+// mouse moves and works across monitors, unlike moving the window from renderer events.
+
+let dragTimer: NodeJS.Timeout | null = null
+
+function startDrag(): void {
+  const win = getPetWindow()
+  if (!win || dragTimer) return
+  const cursor = screen.getCursorScreenPoint()
+  const [wx, wy] = win.getPosition()
+  const offset = { x: cursor.x - wx, y: cursor.y - wy }
+  let last = cursor
+  dragTimer = setInterval(() => {
+    const p = screen.getCursorScreenPoint()
+    if (p.x === last.x && p.y === last.y) return
+    last = p
+    placeAt(win, p.x - offset.x, p.y - offset.y)
+  }, 16)
+}
+
+function endDrag(): void {
+  if (!dragTimer) return
+  clearInterval(dragTimer)
+  dragTimer = null
+  settleOnScreen(true)
+}
+
+// ---------- Cursor feed ----------
+// Electron's setIgnoreMouseEvents({ forward: true }) is meant to deliver mouse moves to a
+// click-through window, but it is unreliable on Windows. Instead we read the global cursor
+// position here and send it to the pet page, which decides whether the cursor is over the pet
+// (and, from Step 3, where the eyes should look). Messages are only sent when the cursor moves,
+// so an idle mouse costs nothing in the renderer.
+
+const CURSOR_POLL_MS = 33
+let cursorTimer: NodeJS.Timeout | null = null
+
+function startCursorFeed(win: BrowserWindow): void {
+  stopCursorFeed()
+  let lastX = NaN
+  let lastY = NaN
+  cursorTimer = setInterval(() => {
+    if (win.isDestroyed() || !win.isVisible()) return
+    const p = screen.getCursorScreenPoint()
+    const [wx, wy] = win.getPosition()
+    const x = p.x - wx
+    const y = p.y - wy
+    if (x === lastX && y === lastY) return
+    lastX = x
+    lastY = y
+    win.webContents.send(IPC.petCursor, { x, y })
+  }, CURSOR_POLL_MS)
+}
+
+function stopCursorFeed(): void {
+  if (cursorTimer) clearInterval(cursorTimer)
+  cursorTimer = null
+}
+
+// ---------- Window ----------
+
+export function createPetWindow(): BrowserWindow {
+  const { x, y } = initialPosition()
+  const win = new BrowserWindow({
+    x,
+    y,
+    ...PET_WINDOW,
+    // Windows: a "toolbar" window has no taskbar button and is left out of Alt+Tab.
+    // macOS: a "panel" can float above fullscreen apps.
+    ...(isWindows ? { type: 'toolbar' } : isMac ? { type: 'panel' } : {}),
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    title: 'Roast Pet',
+    webPreferences: { ...secureWebPreferences, backgroundThrottling: true }
+  })
+  petWindow = win
+
+  win.setAlwaysOnTop(true, 'screen-saver')
+  if (isMac) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+
+  // Click-through by default. The cursor feed below tells the page when the cursor is over
+  // the pet, and the page turns clicks back on for as long as it stays there.
+  win.setIgnoreMouseEvents(true, { forward: true })
+
+  win.once('ready-to-show', () => win.showInactive())
+  win.webContents.on('did-finish-load', () => startCursorFeed(win))
+  win.on('closed', () => {
+    stopCursorFeed()
+    endDrag()
+    petWindow = null
+  })
+
+  loadPage(win, 'pet')
+  return win
+}
+
+export function registerPetIpc(): void {
+  ipcMain.on(IPC.petSetInteractive, (e, interactive: boolean) => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    if (!win || win !== getPetWindow()) return
+    if (interactive) win.setIgnoreMouseEvents(false)
+    else win.setIgnoreMouseEvents(true, { forward: true })
+  })
+  ipcMain.on(IPC.petDragStart, startDrag)
+  ipcMain.on(IPC.petDragEnd, endDrag)
+  ipcMain.on(IPC.petContextMenu, (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    if (!win) return
+    Menu.buildFromTemplate([
+      { label: 'Settings…', click: () => openSettingsWindow() },
+      { type: 'separator' },
+      { label: 'Quit Roast Pet', click: () => app.quit() }
+    ]).popup({ window: win })
+  })
+
+  // Monitor unplugged, resolution or taskbar changed: make sure the pet is still visible.
+  const resettle = (): void => settleOnScreen(true)
+  screen.on('display-removed', resettle)
+  screen.on('display-metrics-changed', resettle)
+}
