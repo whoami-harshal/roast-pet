@@ -1,5 +1,5 @@
-import { app, BrowserWindow, ipcMain, Menu, screen, type Rectangle } from 'electron'
-import { IPC, PET_WINDOW } from '@shared/types'
+import { app, BrowserWindow, ipcMain, Menu, screen, type MenuItemConstructorOptions, type Rectangle } from 'electron'
+import { IPC, PET_WINDOW, type Mood, type PetCommand, type PetPlacement } from '@shared/types'
 import { loadState, updateState } from './store'
 import { loadPage, openSettingsWindow, secureWebPreferences } from './windows'
 
@@ -10,6 +10,16 @@ let petWindow: BrowserWindow | null = null
 
 export function getPetWindow(): BrowserWindow | null {
   return petWindow && !petWindow.isDestroyed() ? petWindow : null
+}
+
+/** Tell the pet to do something (change mood, etc.). Safe to call before the pet exists. */
+export function sendPetCommand(command: PetCommand): void {
+  getPetWindow()?.webContents.send(IPC.petCommand, command)
+}
+
+/** Convenience for the rest of the app: show a mood, optionally only for holdMs. */
+export function setPetMood(mood: Mood, holdMs?: number): void {
+  sendPetCommand({ type: 'mood', mood, holdMs })
 }
 
 // ---------- Placement ----------
@@ -88,29 +98,61 @@ function endDrag(): void {
 // (and, from Step 3, where the eyes should look). Messages are only sent when the cursor moves,
 // so an idle mouse costs nothing in the renderer.
 
-const CURSOR_POLL_MS = 33
+// Poll fast when the cursor is near the pet (hover and eye contact need to feel instant),
+// slowly when it is far away (the eyes barely move then).
+const CURSOR_POLL_NEAR_MS = 33
+const CURSOR_POLL_FAR_MS = 100
+const NEAR_DISTANCE = 400
 let cursorTimer: NodeJS.Timeout | null = null
 
 function startCursorFeed(win: BrowserWindow): void {
   stopCursorFeed()
   let lastX = NaN
   let lastY = NaN
-  cursorTimer = setInterval(() => {
-    if (win.isDestroyed() || !win.isVisible()) return
-    const p = screen.getCursorScreenPoint()
-    const [wx, wy] = win.getPosition()
-    const x = p.x - wx
-    const y = p.y - wy
-    if (x === lastX && y === lastY) return
-    lastX = x
-    lastY = y
-    win.webContents.send(IPC.petCursor, { x, y })
-  }, CURSOR_POLL_MS)
+  const tick = (): void => {
+    if (win.isDestroyed()) return
+    let next = CURSOR_POLL_FAR_MS
+    if (win.isVisible()) {
+      const p = screen.getCursorScreenPoint()
+      const [wx, wy] = win.getPosition()
+      const x = p.x - wx
+      const y = p.y - wy
+      const dx = Math.max(0, Math.abs(x - PET_WINDOW.width / 2) - PET_WINDOW.width / 2)
+      const dy = Math.max(0, Math.abs(y - PET_WINDOW.height / 2) - PET_WINDOW.height / 2)
+      if (Math.hypot(dx, dy) < NEAR_DISTANCE) next = CURSOR_POLL_NEAR_MS
+      if (x !== lastX || y !== lastY) {
+        lastX = x
+        lastY = y
+        win.webContents.send(IPC.petCursor, { x, y })
+      }
+    }
+    cursorTimer = setTimeout(tick, next)
+  }
+  tick()
 }
 
 function stopCursorFeed(): void {
-  if (cursorTimer) clearInterval(cursorTimer)
+  if (cursorTimer) clearTimeout(cursorTimer)
   cursorTimer = null
+}
+
+// Development-only menu items for trying out moods and behaviours.
+function devMenu(): MenuItemConstructorOptions[] {
+  const moods: Mood[] = ['idle', 'happy', 'judging', 'laughing', 'angry', 'sleepy']
+  return [
+    {
+      label: 'Test mood (6 s)',
+      submenu: moods.map((mood) => ({ label: mood, click: () => setPetMood(mood, 6000) }))
+    },
+    { label: 'Test walk', click: () => sendPetCommand({ type: 'walk' }) },
+    { label: 'Test user away / back', click: () => toggleTestIdle() }
+  ]
+}
+
+let testIdle = false
+function toggleTestIdle(): void {
+  testIdle = !testIdle
+  sendPetCommand({ type: 'userIdle', idle: testIdle })
 }
 
 // ---------- Window ----------
@@ -168,14 +210,34 @@ export function registerPetIpc(): void {
   })
   ipcMain.on(IPC.petDragStart, startDrag)
   ipcMain.on(IPC.petDragEnd, endDrag)
+  ipcMain.handle(IPC.petGetPlacement, (): PetPlacement | null => {
+    const win = getPetWindow()
+    if (!win) return null
+    const bounds = win.getBounds()
+    const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
+    return { window: bounds, workArea: screen.getDisplayNearestPoint(center).workArea }
+  })
+  ipcMain.on(IPC.petMoveTo, (_e, x: number, y: number) => {
+    const win = getPetWindow()
+    if (!win || dragTimer || !Number.isFinite(x) || !Number.isFinite(y)) return
+    const center = { x: x + PET_WINDOW.width / 2, y: y + PET_WINDOW.height / 2 }
+    const pos = clampToWorkArea(x, y, screen.getDisplayNearestPoint(center).workArea)
+    placeAt(win, pos.x, pos.y)
+  })
+  ipcMain.on(IPC.petMoveEnd, () => {
+    if (!dragTimer) settleOnScreen(true)
+  })
+
   ipcMain.on(IPC.petContextMenu, (e) => {
     const win = BrowserWindow.fromWebContents(e.sender)
     if (!win) return
-    Menu.buildFromTemplate([
+    const template: MenuItemConstructorOptions[] = [
       { label: 'Settings…', click: () => openSettingsWindow() },
       { type: 'separator' },
       { label: 'Quit Roast Pet', click: () => app.quit() }
-    ]).popup({ window: win })
+    ]
+    if (!app.isPackaged) template.unshift(...devMenu(), { type: 'separator' })
+    Menu.buildFromTemplate(template).popup({ window: win })
   })
 
   // Monitor unplugged, resolution or taskbar changed: make sure the pet is still visible.

@@ -40,7 +40,24 @@ out/           Build output (generated, git-ignored)
 - The pet window (`PET_WINDOW` in `src/shared/types.ts`, 300×300) is transparent and ignores the mouse by default, so clicks fall through to the desktop.
 - `setIgnoreMouseEvents({ forward: true })` does **not** reliably deliver mouse moves on Windows, so don't rely on it. Instead main polls `screen.getCursorScreenPoint()` (~30 Hz, only sending when it changes) and sends it to the pet page as `IPC.petCursor`. The page hit-tests the pet and calls `setInteractive(true/false)`.
 - Dragging is done by main: on `dragStart` it follows the global cursor until `dragEnd`, then clamps the pet onto the nearest screen's work area and saves the position.
-- The pet page's hit test (`PetView.hitTest`) must match the drawn shape; the Step 3 pet must provide one.
+- The pet page's hit test (`BlobPet.hitTest`) must match the drawn shape.
+- Control the pet from main with `setPetMood(mood, holdMs?)` / `sendPetCommand()` in `src/main/pet-window.ts`. In dev builds, right-click the pet for a "Test mood" menu.
+
+## The pet (src/renderer/pet)
+
+```
+main.ts         wires everything up and handles PetCommands from main
+blob/blob-pet.ts  the BlobPet: moods (setMood/setBaseMood), physics, interactions, drawing
+blob/softbody.ts  spring-linked outline points = the jelly wobble
+blob/face.ts      eyes, lids, brows, mouth, blush
+blob/moods.ts     per-mood colours, face shapes, breathing, puff, shake
+blob/particles.ts steam, zzz, sparkles, slime drops, "hehe"
+interaction.ts  click-through, click (giggle), double click (spin), drag (jelly) + drop (splat)
+behavior.ts     autonomous: glance around, hop-walk along the screen bottom, sleepy when user away
+loop.ts         adaptive render loop
+```
+
+- Frame rate is adaptive (`BlobPet.frameRate()`): 60 fps for physics, 30 for eyes/blinks/fades, 10 (6 when sleepy) for breathing. Each frame of a transparent Electron window costs ~7 ms CPU across processes regardless of what's drawn, so fewer frames is what saves CPU. Don't add always-on 60 fps animation; avoid canvas `shadowBlur` (use gradients).
 
 ## Rules
 

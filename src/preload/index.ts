@@ -1,5 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC, type CursorPoint, type RoastPetApi } from '@shared/types'
+import { IPC, type CursorPoint, type PetCommand, type RoastPetApi } from '@shared/types'
+
+function subscribe<T>(channel: string, callback: (value: T) => void): () => void {
+  const listener = (_e: Electron.IpcRendererEvent, value: T): void => callback(value)
+  ipcRenderer.on(channel, listener)
+  return () => ipcRenderer.removeListener(channel, listener)
+}
 
 // The only bridge between renderers and the main process. Keep it small and explicit.
 const api: RoastPetApi = {
@@ -9,11 +15,11 @@ const api: RoastPetApi = {
   dragStart: () => ipcRenderer.send(IPC.petDragStart),
   dragEnd: () => ipcRenderer.send(IPC.petDragEnd),
   showContextMenu: () => ipcRenderer.send(IPC.petContextMenu),
-  onCursor: (callback) => {
-    const listener = (_e: Electron.IpcRendererEvent, point: CursorPoint): void => callback(point)
-    ipcRenderer.on(IPC.petCursor, listener)
-    return () => ipcRenderer.removeListener(IPC.petCursor, listener)
-  }
+  onCursor: (callback) => subscribe<CursorPoint>(IPC.petCursor, callback),
+  onCommand: (callback) => subscribe<PetCommand>(IPC.petCommand, callback),
+  getPlacement: () => ipcRenderer.invoke(IPC.petGetPlacement),
+  moveTo: (x, y) => ipcRenderer.send(IPC.petMoveTo, x, y),
+  moveEnd: () => ipcRenderer.send(IPC.petMoveEnd)
 }
 
 contextBridge.exposeInMainWorld('roastPet', api)

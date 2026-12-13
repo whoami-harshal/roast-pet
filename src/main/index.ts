@@ -1,6 +1,6 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, powerMonitor, shell } from 'electron'
 import { IPC, type AppInfo } from '@shared/types'
-import { createPetWindow, getPetWindow, registerPetIpc } from './pet-window'
+import { createPetWindow, getPetWindow, registerPetIpc, sendPetCommand } from './pet-window'
 import { openSettingsWindow } from './windows'
 
 // Only one pet at a time.
@@ -18,12 +18,29 @@ function registerIpc(): void {
   registerPetIpc()
 }
 
+/**
+ * Makes the pet doze off when the user has been away for a while.
+ * (Step 5's activity tracker will take this over.)
+ */
+function watchUserIdle(): void {
+  const AWAY_AFTER_S = 180
+  let away = false
+  setInterval(() => {
+    const nowAway = powerMonitor.getSystemIdleTime() >= AWAY_AFTER_S
+    if (nowAway !== away) {
+      away = nowAway
+      sendPetCommand({ type: 'userIdle', idle: away })
+    }
+  }, 10_000)
+}
+
 app.whenReady().then(() => {
   // The pet lives on the desktop, not in the dock. (The tray icon comes in Step 8.)
   if (process.platform === 'darwin') app.dock?.hide()
 
   registerIpc()
   createPetWindow()
+  watchUserIdle()
 
   // Never let a renderer open new windows or navigate away; send http(s) links to the browser.
   app.on('web-contents-created', (_e, contents) => {

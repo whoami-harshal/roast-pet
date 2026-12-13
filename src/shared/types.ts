@@ -18,7 +18,11 @@ export const IPC = {
   petDragStart: 'pet:drag-start',
   petDragEnd: 'pet:drag-end',
   petContextMenu: 'pet:context-menu',
-  petCursor: 'pet:cursor'
+  petCursor: 'pet:cursor',
+  petCommand: 'pet:command',
+  petGetPlacement: 'pet:get-placement',
+  petMoveTo: 'pet:move-to',
+  petMoveEnd: 'pet:move-end'
 } as const
 
 /** Global cursor position, relative to the pet window's top-left corner (may be outside it). */
@@ -26,6 +30,25 @@ export interface CursorPoint {
   x: number
   y: number
 }
+
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Where the pet window is, and the usable area of the screen it is on (excludes taskbar/dock). */
+export interface PetPlacement {
+  window: Rect
+  workArea: Rect
+}
+
+/** Instructions from the main process to the pet. */
+export type PetCommand =
+  | { type: 'mood'; mood: Mood; holdMs?: number }
+  | { type: 'userIdle'; idle: boolean }
+  | { type: 'walk' }
 
 export interface AppInfo {
   name: string
@@ -45,4 +68,10 @@ export interface RoastPetApi {
   showContextMenu: () => void
   /** Called whenever the cursor moves anywhere on screen. Returns an unsubscribe function. */
   onCursor: (callback: (point: CursorPoint) => void) => () => void
+  onCommand: (callback: (command: PetCommand) => void) => () => void
+  getPlacement: () => Promise<PetPlacement>
+  /** Move the pet window (used while it walks). Ignored while the user is dragging it. */
+  moveTo: (x: number, y: number) => void
+  /** Finished moving: main settles the pet on screen and saves the position. */
+  moveEnd: () => void
 }
