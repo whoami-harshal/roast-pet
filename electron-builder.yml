@@ -88,4 +88,6 @@ publish:
   provider: github
   owner: whoami-harshal
   repo: roast-pet
-  releaseType: release
+  # Uploads go into a draft; it is published once every platform is uploaded (the workflow does
+  # this, or click "Publish release" on GitHub after uploading by hand).
+  releaseType: draft

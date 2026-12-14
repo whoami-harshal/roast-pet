@@ -132,7 +132,8 @@ The workflow above is the easy way. To publish from your own machine instead:
 
 1. Create a GitHub token with `repo` access and set it: `$env:GH_TOKEN = "..."` (PowerShell) or `export GH_TOKEN=...` (macOS).
 2. Bump `version` in `package.json`.
-3. Windows: `npm run release:win`. Mac: `npm run release:mac`. Both upload to the same `v<version>` release.
+3. Windows: `npm run release:win`. Mac: `npm run release:mac`. Both upload into the same draft `v<version>` release.
+4. On GitHub, open the draft release and click **Publish release**. Installed apps only see published releases.
 
 The repository is set in `electron-builder.yml` under `publish` (owner `whoami-harshal`, repo `roast-pet`). Change it there and in `src/main/updater.ts` (`RELEASES_URL`) if yours is different.
 
