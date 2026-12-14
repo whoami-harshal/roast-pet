@@ -1,12 +1,25 @@
-import { app, ipcMain, nativeTheme, shell } from 'electron'
-import { IPC, type AppInfo, type Personality, type Reminder } from '@shared/types'
-import { getTodaySummary } from './activity/db'
-import { describeDay } from './activity/format'
+import { app, BrowserWindow, ipcMain, nativeTheme, shell } from 'electron'
+import {
+  EVOLUTION,
+  IPC,
+  PERSONALITIES,
+  type Accessory,
+  type AppInfo,
+  type Mood,
+  type OnboardingResult,
+  type Personality,
+  type Reminder
+} from '@shared/types'
+import { getTodaySummary, localDay } from './activity/db'
 import { explainMissingMacPermissions } from './activity/mac-permissions'
 import { ActivityTracker, AWAY_AFTER_S } from './activity/tracker'
 import { generateAiLine, prepareAi } from './ai'
 import { aiMenu } from './ai/menu'
+import { EasterEggs } from './easter-eggs'
+import { ACHIEVEMENTS } from './progress/achievements'
+import { Progress } from './progress/progress'
 import { Reminders } from './reminders'
+import { buildReport, copyReportImage, rememberLine, saveReportImage } from './report'
 import { reminderLine, reminderReply } from './roast/reminder-lines'
 import { Roaster } from './roast/roaster'
 import { RulesEngine, TRIGGER_IDS, clockTime, type Trigger, type TriggerId } from './roast/rules'
@@ -19,11 +32,12 @@ import {
   sendPetCommand,
   setPetVisible
 } from './pet-window'
-import { getSettings, inQuietHours, snoozedUntil } from './settings'
+import { cleanName, getSettings, inQuietHours, minutesOf, snoozedUntil } from './settings'
 import { registerSettingsIpc } from './settings-ipc'
-import { updateState } from './store'
+import { loadState, updateState } from './store'
 import { createTray, refreshTray } from './tray'
-import { openSettingsWindow } from './windows'
+import { closeOnboardingWindow, openOnboardingWindow, openReportWindow, openSettingsWindow } from './windows'
+
 
 // The pet's speech blips play without the user having clicked first.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
@@ -42,13 +56,48 @@ function registerIpc(): void {
   }))
   ipcMain.handle(IPC.activityTodaySummary, () => getTodaySummary())
   registerPetIpc({
-    onPoked: () => roaster.react({ id: 'poked', vars: {} }),
+    onPoked: () => {
+      progress.onPoke()
+      roaster.react({ id: 'poked', vars: {} })
+    },
     testTriggers: TRIGGER_IDS,
     fireTestTrigger: (id) => roaster.react(sampleTrigger(id as TriggerId), true),
     extraMenu: () => [aiMenu()],
-    onReminderAction: answerReminder
+    onReminderAction: answerReminder,
+    onShaken: () => eggs.onShaken(),
+    onLoaded: onPetLoaded,
+    devMenu: () => [
+      { label: 'Test onboarding', click: () => openOnboardingWindow(() => undefined) },
+      { label: 'Test report window', click: () => openReportWindow() },
+      { label: 'Test level up', click: () => progress.addXp(Math.max(1, progress.view().nextLevelXp - progress.view().xp)) },
+      {
+        label: 'Test achievement',
+        click: () => {
+          const locked = ACHIEVEMENTS.filter((a) => !progress.isUnlocked(a.id))
+          if (locked.length) progress.unlock(locked[Math.floor(Math.random() * locked.length)].id)
+        }
+      },
+      { label: 'Test streak broken', click: () => progress.emit('streakBroken', 5) }
+    ]
   })
   registerSettingsIpc({ roaster, reminders, sampleTrigger: () => sampleTrigger('distracted_long') })
+
+  ipcMain.handle(IPC.progressGet, () => progress.view())
+  ipcMain.handle(IPC.progressSetWorn, (_e, id: unknown, worn: unknown) => {
+    if (EVOLUTION.some((x) => x.accessory === id) && typeof worn === 'boolean') {
+      progress.setWorn(id as Accessory, worn)
+      sendAccessories()
+    }
+    return progress.view()
+  })
+  ipcMain.handle(IPC.reportGet, () => {
+    progress.unlock('reporter')
+    return buildReport(progress)
+  })
+  ipcMain.on(IPC.reportOpen, () => openReportWindow())
+  ipcMain.handle(IPC.reportSave, (e, png: unknown) => saveReportImage(BrowserWindow.fromWebContents(e.sender), png))
+  ipcMain.handle(IPC.reportCopy, (_e, png: unknown) => copyReportImage(png))
+  ipcMain.on(IPC.onboardingFinish, (_e, result: unknown) => finishOnboarding(result))
 }
 
 let userAway = false
@@ -63,8 +112,136 @@ export const roaster = new Roaster({
   thinking: (on) => sendPetCommand({ type: 'thinking', on }),
   generate: generateAiLine,
   mode: () => getSettings().mode,
-  mayInterrupt
+  mayInterrupt,
+  onSaid: (r) => rememberLine({ text: r.text, trigger: r.trigger, source: r.source })
 })
+
+// ---------- Progress: XP, evolution, streaks, achievements ----------
+
+export const progress = new Progress()
+
+const sendAccessories = (): void => sendPetCommand({ type: 'accessories', items: progress.worn() })
+
+interface Announcement {
+  text: string
+  mood: Mood
+  afterMood?: Mood
+  celebrate?: boolean
+  /** Shown as a mood for this long after the line (e.g. sad after a broken streak). */
+  holdMood?: { mood: Mood; ms: number }
+}
+
+// Achievements and level-ups wait until the pet may talk (visible, not snoozed, user here).
+const pending: Announcement[] = []
+
+function announce(a: Announcement): void {
+  pending.push(a)
+  if (pending.length > 6) pending.shift()
+  flushAnnouncements()
+}
+
+function flushAnnouncements(): void {
+  while (pending.length && !userAway && loadState().onboarded) {
+    const a = pending[0]
+    if (!roaster.saySpecial(a.text, a.mood, a.afterMood, true)) return
+    pending.shift()
+    if (a.celebrate) sendPetCommand({ type: 'celebrate' })
+    if (a.holdMood) {
+      const hold = a.holdMood
+      setTimeout(() => sendPetCommand({ type: 'mood', mood: hold.mood, holdMs: hold.ms }), 9000)
+    }
+  }
+}
+
+progress.on('levelUp', (level, evolution) => {
+  sendAccessories()
+  if (evolution) {
+    announce({
+      text: `I evolved! I'm a ${evolution.stage} now. Check out my ${evolution.label.toLowerCase()} ${evolution.emoji}`,
+      mood: 'laughing',
+      afterMood: 'happy',
+      celebrate: true
+    })
+  } else announce({ text: `Level up! I'm level ${level} now 🎉`, mood: 'happy', celebrate: true })
+})
+progress.on('achievement', (a) =>
+  announce({ text: `🏆 Achievement unlocked: ${a.title}! ${a.desc}`, mood: 'laughing', afterMood: 'happy', celebrate: true })
+)
+progress.on('streak', (count) =>
+  announce(
+    count >= 2
+      ? { text: `🔥 ${count}-day streak! Don't you dare break it.`, mood: 'happy', celebrate: true }
+      : { text: 'An hour of real work today. Streak: day 1 🔥', mood: 'happy' }
+  )
+)
+progress.on('streakBroken', (lost) => {
+  if (lost < 2) return
+  announce({
+    text: `Our ${lost}-day streak… it's gone 💔 I'm not crying, you're crying.`,
+    mood: 'sad',
+    afterMood: 'sad',
+    holdMood: { mood: 'sad', ms: 20 * 60_000 }
+  })
+})
+
+const eggs = new EasterEggs({
+  say: (text, mood, afterMood, always) => !userAway && roaster.saySpecial(text, mood, afterMood, always),
+  command: sendPetCommand,
+  unlock: (id) => progress.unlock(id)
+})
+
+// ---------- Daily Roast Report ----------
+
+let justHatched = false
+
+function onPetLoaded(): void {
+  sendAccessories()
+  if (justHatched) {
+    justHatched = false
+    sendPetCommand({ type: 'hatch' })
+    const { petName, userName } = getSettings()
+    setTimeout(() => {
+      petSay(`Hi${userName ? ` ${userName}` : ''}! I'm ${petName}. I'll be watching… lovingly 👀`, 'happy', 'laughing')
+      progress.unlock('hatched')
+    }, 1600)
+  }
+}
+
+/** At the report time, the pet presents today's card (once a day, when the user is around). */
+function checkReport(): void {
+  const s = getSettings()
+  if (!s.reportEnabled || !loadState().onboarded) return
+  const now = new Date()
+  const today = localDay(now)
+  if (loadState().lastReportDay === today) return
+  if (now.getHours() * 60 + now.getMinutes() < minutesOf(s.reportTime)) return
+  if (userAway || !mayInterrupt()) return
+  updateState({ lastReportDay: today })
+  petSay("Your Roast Report for today is ready 📊 Brace yourself.", 'laughing', 'happy')
+  setTimeout(() => openReportWindow(false), 2500)
+}
+
+// ---------- Onboarding ----------
+
+function finishOnboarding(raw: unknown): void {
+  const r = (raw ?? {}) as Partial<OnboardingResult>
+  const personality =
+    r.personality === 'mix' || PERSONALITIES.some((p) => p.id === r.personality) ? (r.personality as OnboardingResult['personality']) : 'mix'
+  const firstTime = !loadState().onboarded
+  updateState({
+    onboarded: true,
+    hatchedAt: loadState().hatchedAt ?? Date.now(),
+    petName: cleanName(String(r.petName ?? '')) || 'Blobby',
+    userName: cleanName(String(r.userName ?? '')),
+    personality
+  })
+  justHatched = true
+  if (firstTime) {
+    createPetWindow()
+    startTracking()
+  } else getPetWindow()?.webContents.reload()
+  closeOnboardingWindow()
+}
 
 // Who delivered each reminder, so the reply after Done / Snooze is in the same voice.
 const reminderVoice = new Map<string, Personality>()
@@ -83,6 +260,7 @@ export const reminders = new Reminders({
 
 function answerReminder(id: string, action: 'done' | 'snooze'): void {
   if (!reminders.answer(id, action)) return
+  if (action === 'done') progress.onReminderDone()
   const personality = reminderVoice.get(id) ?? roaster.personality()
   petSay(reminderReply(personality, action), action === 'done' ? 'happy' : 'judging')
 }
@@ -107,8 +285,7 @@ function showPet(visible: boolean): void {
 }
 
 function todayReport(): void {
-  if (!isPetVisible()) showPet(true)
-  petSay(describeDay(getTodaySummary()), 'judging', 'laughing')
+  openReportWindow()
 }
 
 /** Example values for the dev menu's "Test roast" items. */
@@ -126,16 +303,29 @@ function startTracking(): void {
   tracker.on('back', (awaySeconds) => {
     userAway = false
     sendPetCommand({ type: 'userIdle', idle: false })
+    setTimeout(flushAnnouncements, 12_000)
     // Anything that came due while they were away, a few seconds after the welcome back.
     setTimeout(() => reminders.check(), 8000)
     rules.onBack(awaySeconds, AWAY_AFTER_S)
     void prepareAi()
   })
   // Activity -> rules decide something happened -> roaster decides whether and what to say.
-  tracker.on('sample', (sample) => rules.onSample(sample))
-  rules.on('trigger', (trigger) => roaster.react(trigger))
+  tracker.on('sample', (sample) => {
+    rules.onSample(sample)
+    progress.onSample(sample)
+    eggs.onSample(sample)
+  })
+  rules.on('trigger', (trigger) => {
+    progress.onTrigger(trigger.id)
+    roaster.react(trigger)
+  })
   void tracker.start()
   reminders.start()
+  progress.start()
+  setInterval(() => {
+    checkReport()
+    flushAnnouncements()
+  }, 30_000)
   // Load the local AI model in the background once the app has settled.
   setTimeout(() => void prepareAi(), 20_000)
   // On a Mac without the needed permissions, explain once the pet has appeared.
@@ -149,7 +339,6 @@ app.whenReady().then(() => {
   nativeTheme.themeSource = 'dark'
 
   registerIpc()
-  createPetWindow()
   createTray({
     setVisible: showPet,
     snooze,
@@ -157,7 +346,16 @@ app.whenReady().then(() => {
     todayReport,
     openSettings: () => openSettingsWindow()
   })
-  startTracking()
+  if (loadState().onboarded) {
+    createPetWindow()
+    startTracking()
+  } else {
+    // First launch: the egg hatches first. Nothing is tracked until the user has seen how
+    // privacy works. Closing it without finishing quits (it comes back next time).
+    openOnboardingWindow(() => {
+      if (!loadState().onboarded) app.quit()
+    })
+  }
 
   // Never let a renderer open new windows or navigate away; send http(s) links to the browser.
   app.on('web-contents-created', (_e, contents) => {
@@ -170,8 +368,9 @@ app.whenReady().then(() => {
     })
   })
 
+
   app.on('activate', () => {
-    if (!getPetWindow()) createPetWindow()
+    if (!getPetWindow() && loadState().onboarded) createPetWindow()
   })
 })
 
@@ -179,10 +378,12 @@ app.whenReady().then(() => {
 app.on('will-quit', () => {
   tracker.stop()
   reminders.stop()
+  progress.stop()
 })
 
 // Starting the app again shows the pet (and the settings, so it's clear something happened).
 app.on('second-instance', () => {
+  if (!loadState().onboarded) return void openOnboardingWindow(() => undefined)
   if (!getPetWindow() && app.isReady()) createPetWindow()
   showPet(true)
   openSettingsWindow()
@@ -191,5 +392,5 @@ app.on('second-instance', () => {
 // The pet window always exists (hiding it only hides it), so this only fires if it was
 // destroyed. With the tray still there, keep running; the tray's Quit ends the app.
 app.on('window-all-closed', () => {
-  if (!getPetWindow()) createPetWindow()
+  if (!getPetWindow() && loadState().onboarded) createPetWindow()
 })

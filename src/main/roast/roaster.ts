@@ -40,6 +40,8 @@ export interface RoasterDeps {
   mode?: () => PetMode
   /** Extra reasons to stay quiet: quiet hours, pet hidden, snoozed. */
   mayInterrupt?: () => boolean
+  /** Called with every line said (for the daily report). */
+  onSaid?: (reaction: Reaction) => void
 }
 
 /**
@@ -101,6 +103,21 @@ export class Roaster {
     } finally {
       this.busy = false
     }
+  }
+
+  /**
+   * Say something that isn't a roast (easter egg, achievement, level up) if the pet may talk now.
+   * It shares the 90 s gap with roasts so the pet never chatters. `always` skips the gap and mode
+   * (for things the user just did, like shaking the pet), but still respects hidden/snoozed/quiet.
+   */
+  saySpecial(text: string, mood: Mood, afterMood?: Mood, always = false): boolean {
+    const now = Date.now()
+    if (this.busy || now < this.pausedUntil) return false
+    if (this.deps.mayInterrupt && !this.deps.mayInterrupt()) return false
+    if (!always && (this.mode() === 'reminder' || now - this.lastAnyAt < MIN_GAP_MS)) return false
+    this.lastAnyAt = now
+    this.deps.say(text, mood, afterMood)
+    return true
   }
 
   /** Forget today's reactions (with "delete all data"). */
@@ -167,5 +184,6 @@ export class Roaster {
     while (this.history.length && new Date(this.history[0].at).toDateString() !== today) this.history.shift()
     this.history.push(reaction)
     if (this.history.length > 200) this.history.shift()
+    this.deps.onSaid?.(reaction)
   }
 }

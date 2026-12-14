@@ -103,6 +103,15 @@ export const MOODS: Record<Mood, MoodStyle> = {
       mouthCurve: 0, mouthOpen: 0.22, mouthWidth: 4.5, mouthSkew: 0, blush: 0.15, eyeScale: 0.95, closedArc: -1
     },
     glow: 0.25, breathRate: 0.16, breathDepth: 0.04, puff: 1, shake: 0
+  },
+  /** Sad (e.g. a broken streak): greyish blue, droopy brows, a little deflated, the odd tear. */
+  sad: {
+    palette: { light: c(212, 32, 82), mid: c(216, 26, 62), dark: c(222, 30, 38), glow: c(214, 40, 62) },
+    face: {
+      lidTop: 0.32, lidBottom: 0, lidTilt: 0, browY: -2, browTilt: -1, browAsym: 0,
+      mouthCurve: -0.75, mouthOpen: 0.08, mouthWidth: 7, mouthSkew: 0, blush: 0.1, eyeScale: 1.06, closedArc: -1
+    },
+    glow: 0.3, breathRate: 0.2, breathDepth: 0.03, puff: 0.94, shake: 0
   }
 }
 

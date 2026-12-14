@@ -113,11 +113,30 @@ function startDrag(): void {
   const [wx, wy] = win.getPosition()
   const offset = { x: cursor.x - wx, y: cursor.y - wy }
   let last = cursor
+  // Shake detection: quick left-right reversals while carrying the pet.
+  let dir = 0
+  let travelled = 0
+  let reversals: number[] = []
+  let shaken = false
   dragTimer = setInterval(() => {
     const p = screen.getCursorScreenPoint()
     if (p.x === last.x && p.y === last.y) return
+    const dx = p.x - last.x
     last = p
     placeAt(win, p.x - offset.x, p.y - offset.y)
+    if (shaken || dx === 0) return
+    const d = Math.sign(dx)
+    if (d === dir) travelled += Math.abs(dx)
+    else {
+      const now = Date.now()
+      if (dir !== 0 && travelled >= 30) reversals = [...reversals.filter((t) => now - t < 1500), now]
+      dir = d
+      travelled = Math.abs(dx)
+      if (reversals.length >= 6) {
+        shaken = true
+        hooks?.onShaken?.()
+      }
+    }
   }, 16)
 }
 
@@ -184,13 +203,19 @@ export interface PetHooks {
   extraMenu?: () => MenuItemConstructorOptions[]
   /** The user tapped Done or Snooze in a reminder bubble. */
   onReminderAction?: (id: string, action: 'done' | 'snooze') => void
+  /** The user shook the pet while dragging it. */
+  onShaken?: () => void
+  /** The pet page (re)loaded: send it everything it needs (accessories etc.). */
+  onLoaded?: () => void
+  /** Extra development-only menu items. */
+  devMenu?: () => MenuItemConstructorOptions[]
 }
 
 let hooks: PetHooks | null = null
 
 // Development-only menu items for trying out moods and behaviours.
 function devMenu(): MenuItemConstructorOptions[] {
-  const moods: Mood[] = ['idle', 'happy', 'judging', 'laughing', 'angry', 'sleepy']
+  const moods: Mood[] = ['idle', 'happy', 'judging', 'laughing', 'angry', 'sleepy', 'sad']
   return [
     {
       label: 'Test roast',
@@ -201,6 +226,11 @@ function devMenu(): MenuItemConstructorOptions[] {
       submenu: moods.map((mood) => ({ label: mood, click: () => setPetMood(mood, 6000) }))
     },
     { label: 'Test walk', click: () => sendPetCommand({ type: 'walk' }) },
+    {
+      label: 'Test animation',
+      submenu: (['celebrate', 'dance', 'dizzy', 'hatch'] as const).map((type) => ({ label: type, click: () => sendPetCommand({ type }) }))
+    },
+    ...(hooks?.devMenu?.() ?? []),
     { label: 'Test user away / back', click: () => toggleTestIdle() },
     { label: "Test today's summary", click: () => petSay(describeDay(getTodaySummary()), 'judging') },
     {
@@ -262,6 +292,7 @@ export function createPetWindow(): BrowserWindow {
     if (isPetVisible()) startCursorFeed(win)
     sendPetCommand({ type: 'sound', enabled: soundOn() })
     applyAppearance()
+    hooks?.onLoaded?.()
   })
   win.on('closed', () => {
     stopCursorFeed()

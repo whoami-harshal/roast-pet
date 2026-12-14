@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+    />
+    <title>Roast Pet</title>
+    <link rel="stylesheet" href="../settings/style.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="ob">
+      <div class="steps" id="steps" aria-hidden="true"></div>
+      <section id="stage" class="stage" aria-live="polite"></section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

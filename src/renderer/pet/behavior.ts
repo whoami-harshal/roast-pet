@@ -4,7 +4,9 @@ import { rand } from './blob/math'
 
 /**
  * What the pet does on its own: looks around when you're not moving the mouse, wanders
- * along the bottom of the screen now and then, and dozes off while you're away.
+ * along the bottom of the screen now and then, and dozes off while you're away. If it was
+ * sitting somewhere up on the screen, it slides down and falls asleep on your taskbar, then
+ * climbs back up when you return.
  * Timer-based, so it costs nothing between events.
  */
 export class Behavior {
@@ -13,6 +15,10 @@ export class Behavior {
   private daydreaming = false
   private userAway = false
   private walkTimer: ReturnType<typeof setTimeout> | null = null
+  private sinkTimer: ReturnType<typeof setTimeout> | null = null
+  /** Where the pet was before it slid down to nap on the taskbar. */
+  private napFrom: { x: number; y: number } | null = null
+  private slideTimer: ReturnType<typeof setInterval> | null = null
 
   constructor(
     private readonly pet: BlobPet,
@@ -37,12 +43,55 @@ export class Behavior {
     if (away === this.userAway) return
     this.userAway = away
     this.pet.setBaseMood(away ? 'sleepy' : 'idle')
-    if (!away) {
+    if (this.sinkTimer) clearTimeout(this.sinkTimer)
+    this.sinkTimer = null
+    if (away) {
+      // Doze a bit first, then slide down onto the taskbar.
+      this.sinkTimer = setTimeout(() => void this.napOnTaskbar(), 20_000)
+    } else {
       // Wake up with a little stretch-hop.
       this.pet.hop(280)
       this.pet.blinkNow()
+      setTimeout(() => void this.climbBack(), 900)
     }
     this.wake()
+  }
+
+  private async napOnTaskbar(): Promise<void> {
+    if (!this.userAway || this.pet.isBusy) return
+    const placement = await window.roastPet.getPlacement()
+    if (!placement || !this.userAway) return
+    const { window: win, workArea: area } = placement
+    const floorY = area.y + area.height - win.height
+    if (win.y >= floorY - 4) return // already sitting on the taskbar
+    this.napFrom = { x: win.x, y: win.y }
+    this.slide(win.x, win.y, floorY, 1600)
+  }
+
+  private async climbBack(): Promise<void> {
+    const from = this.napFrom
+    this.napFrom = null
+    if (!from || this.userAway) return
+    const placement = await window.roastPet.getPlacement()
+    if (!placement) return
+    // Moved by the user in the meantime: stay where it was put.
+    if (Math.abs(placement.window.x - from.x) > 4) return
+    this.slide(from.x, placement.window.y, from.y, 900)
+  }
+
+  /** Move the window vertically with an ease-in-out (no physics; the pet just glides). */
+  private slide(x: number, fromY: number, toY: number, ms: number): void {
+    if (this.slideTimer) clearInterval(this.slideTimer)
+    const start = performance.now()
+    this.slideTimer = setInterval(() => {
+      const t = Math.min(1, (performance.now() - start) / ms)
+      const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
+      window.roastPet.moveTo(x, Math.round(fromY + (toY - fromY) * e))
+      if (t >= 1 && this.slideTimer) {
+        clearInterval(this.slideTimer)
+        this.slideTimer = null
+      }
+    }, 16)
   }
 
   /** Walk now (if possible). Used by the dev menu; normally walks happen on their own. */

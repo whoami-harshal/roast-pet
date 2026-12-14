@@ -1,7 +1,29 @@
 import { app } from 'electron'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { AiSettings, PetMode, PetSize, PetTheme, Personality, QuietHours, Reminder } from '@shared/types'
+import type { Accessory, AiSettings, PetMode, PetSize, PetTheme, Personality, QuietHours, Reminder } from '@shared/types'
+
+/** XP, streak and achievements (see main/progress). */
+export interface ProgressState {
+  xp: number
+  /** Productive seconds not yet turned into XP. */
+  xpSeconds: number
+  streak: { count: number; best: number; lastDay: string }
+  /** Achievement id -> unlocked at (ms). */
+  achievements: Record<string, number>
+  /** Lifetime counters for achievements. */
+  pokes: number
+  remindersDone: number
+  /** Accessories the user took off. */
+  hidden: Accessory[]
+}
+
+/** Lines the pet said today (for "best roast of the day" on the report). */
+export interface SaidLine {
+  text: string
+  trigger: string
+  source: 'ai' | 'library'
+}
 
 /** Small app state persisted as JSON in the userData folder. Never leaves the device. */
 export interface AppState {
@@ -27,6 +49,21 @@ export interface AppState {
   ai?: Partial<AiSettings>
   /** The user's cloud API key, encrypted with the OS keychain (safeStorage), base64. */
   claudeKeyEncrypted?: string
+  /** Finished the first-launch onboarding (egg hatching). */
+  onboarded?: boolean
+  /** When the pet hatched (ms): its birthday. */
+  hatchedAt?: number
+  petName?: string
+  userName?: string
+  reportEnabled?: boolean
+  reportTime?: string
+  /** Day (YYYY-MM-DD) the report was last shown automatically. */
+  lastReportDay?: string
+  progress?: ProgressState
+  /** Today's lines, for the report. Cleared each day. */
+  saidToday?: { day: string; lines: SaidLine[] }
+  /** Easter eggs already shown, key -> day (each at most once a day). */
+  eggsShown?: Record<string, string>
   /** Date string of the last time the macOS permission help was shown (at most once a day). */
   macPermissionHelpShown?: string
 }

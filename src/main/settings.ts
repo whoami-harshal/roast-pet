@@ -33,6 +33,10 @@ export function getSettings(): Settings {
     petSize: s.petSize ?? DEFAULT_SETTINGS.petSize,
     petTheme: s.petTheme ?? DEFAULT_SETTINGS.petTheme,
     launchOnStartup: loginItemsAvailable() ? app.getLoginItemSettings().openAtLogin : (s.launchOnStartup ?? false),
+    petName: s.petName || DEFAULT_SETTINGS.petName,
+    userName: s.userName ?? DEFAULT_SETTINGS.userName,
+    reportEnabled: s.reportEnabled ?? DEFAULT_SETTINGS.reportEnabled,
+    reportTime: s.reportTime ?? DEFAULT_SETTINGS.reportTime,
     ai: getAiSettings()
   }
 }
@@ -81,6 +85,10 @@ export function updateSettings(patch: SettingsPatch): SettingsView {
     updateState({ launchOnStartup: patch.launchOnStartup })
     if (loginItemsAvailable()) app.setLoginItemSettings({ openAtLogin: patch.launchOnStartup })
   }
+  if (typeof patch.petName === 'string') updateState({ petName: cleanName(patch.petName) || DEFAULT_SETTINGS.petName })
+  if (typeof patch.userName === 'string') updateState({ userName: cleanName(patch.userName) })
+  if (typeof patch.reportEnabled === 'boolean') updateState({ reportEnabled: patch.reportEnabled })
+  if (patch.reportTime && TIME.test(patch.reportTime)) updateState({ reportTime: patch.reportTime })
   if (patch.ai) {
     const ai = { ...patch.ai }
     // Cloud AI needs a key; without one, keep the previous provider.
@@ -95,7 +103,15 @@ export function updateSettings(patch: SettingsPatch): SettingsView {
   return getSettingsView()
 }
 
-const minutesOf = (hhmm: string): number => {
+/** Names: one line, no control characters, at most 24 characters. */
+export function cleanName(name: string): string {
+  return name
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim()
+    .slice(0, 24)
+}
+
+export const minutesOf = (hhmm: string): number => {
   const [h, m] = hhmm.split(':').map(Number)
   return h * 60 + m
 }

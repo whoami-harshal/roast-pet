@@ -25,10 +25,16 @@ src/
     reminders.ts   reminder scheduler (once / every N min / daily), checks every 30 s
     tray.ts        tray / menu bar: show/hide, snooze 1 hour, today's report, settings, quit
     tray-icon.ts   the tray icon, drawn in code and PNG-encoded (template image on macOS)
+    report.ts      daily Roast Report data (score, funny title, best roast), save/copy the PNG
+    easter-eggs.ts reactions to games, GitHub, other AIs, music, 11:11, Friday, birthdays, shaking
+    progress/      XP, levels + evolution accessories, streaks, achievements (state.json)
   preload/     The only bridge between renderers and main (contextBridge -> window.roastPet)
   renderer/    Vite root; one folder per window (multi-page build)
     pet/         the pet overlay window (canvas pet, speech bubbles)
     settings/    the settings window
+    onboarding/  first launch: the egg hatches, names, personality, privacy promise
+    report/      the daily Roast Report card (1080x1920 canvas)
+    common/      small helpers shared by renderer pages (dom.ts)
   shared/      Types and constants used by main, preload and renderers (import via @shared/...)
 resources/     App icons and other build resources
 out/           Build output (generated, git-ignored)
@@ -110,6 +116,16 @@ menu.ts      "AI roasts" submenu on the pet's right-click menu (quick access)
 - Launch on startup only sets the OS login item in the installed app (`app.isPackaged`).
 - Reminders: one-time ones nag every 10 min until Done and still come in quiet hours; repeating ones skip quiet hours. Nothing is delivered while the pet is hidden, snoozed or the user is away (it waits).
 
+## Onboarding, progress and the report (Step 9)
+
+- First launch (`state.onboarded` unset): only the onboarding window opens. The pet window and tracking start when the user presses "Let's go!"; closing it early quits. The pet then drops in (`hatch` command) and greets the user.
+- XP: 1 per productive minute, 25 per achievement, 20 per streak day, 2 per reminder done. Level L needs `xpForLevel(L) = 30·L·(L−1)`. Accessories (`EVOLUTION` in shared/types): glasses L3, headphones L5, chai L8, crown L12; drawn in code by `blob/accessories.ts`, removable in Settings → Progress.
+- Streak: a day counts at 60 productive minutes. Missing a whole day breaks it; with 2+ days lost the pet turns `sad` for 20 minutes.
+- Achievements are in `progress/achievements.ts` (some `secret`). Unlocks, level-ups and streaks are announced through `roaster.saySpecial()` and wait (`pending`) while the pet is hidden, snoozed, in quiet hours or the user is away.
+- Easter eggs fire at most once a day each (`state.eggsShown`), share the roaster's 90 s gap and stay quiet in reminder mode. Shaking the pet while dragging (6 quick reversals) is detected in pet-window.ts. Taskbar nap: `behavior.ts` slides the pet down while the user is away and back up after.
+- Report: shown at `reportTime` (default 21:00) once a day if the user is around, or from the tray / settings. The card is drawn on a canvas by `report/card.ts`, reusing `BlobPet` for the pet. "Best roast" comes from today's lines (`state.saidToday`, cleared daily and by delete-all). Save uses a save dialog; copy uses Electron 45's async `clipboard.write([new ClipboardItem(...)])` (there is no `writeImage` any more).
+- Pet and user names are local only: never put them into AI prompts.
+
 ## The pet (src/renderer/pet)
 
 ```
@@ -118,12 +134,13 @@ blob/blob-pet.ts  the BlobPet: moods (setMood/setBaseMood), physics, interaction
 blob/softbody.ts  spring-linked outline points = the jelly wobble
 blob/face.ts      eyes, lids, brows, mouth, blush
 blob/moods.ts     per-mood colours, face shapes, breathing, puff, shake; THEMES (resting colour)
-blob/particles.ts steam, zzz, sparkles, slime drops, "hehe"
+blob/particles.ts steam, zzz, sparkles, slime drops (and tears), "hehe"
+blob/accessories.ts glasses, headphones, chai, crown
 interaction.ts  click-through, click (giggle), double click (spin), triple click (asks main for a "poked" line), drag + drop
 speech.ts       speech bubble: say(text, mood, { afterMood, reminderId }), typewriter, auto-fit, auto-hide, queue,
                 thinking dots, Done / Snooze buttons for reminders
 sound.ts        synthesized speech blips (Web Audio, no files); muted via the right-click "Sound" toggle
-behavior.ts     autonomous: glance around, hop-walk along the screen bottom, sleepy when user away
+behavior.ts     autonomous: glance around, hop-walk along the screen bottom, sleepy (and a taskbar nap) when user away
 loop.ts         adaptive render loop
 ```
 

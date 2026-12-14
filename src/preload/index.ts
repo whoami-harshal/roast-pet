@@ -33,7 +33,14 @@ const api: RoastPetApi = {
   getReminders: () => ipcRenderer.invoke(IPC.remindersGet),
   saveReminders: (reminders) => ipcRenderer.invoke(IPC.remindersSave, reminders),
   getDataOverview: () => ipcRenderer.invoke(IPC.dataOverview),
-  deleteAllData: () => ipcRenderer.invoke(IPC.dataDeleteAll)
+  deleteAllData: () => ipcRenderer.invoke(IPC.dataDeleteAll),
+  getProgress: () => ipcRenderer.invoke(IPC.progressGet),
+  setAccessoryWorn: (id, worn) => ipcRenderer.invoke(IPC.progressSetWorn, id, worn),
+  getReport: () => ipcRenderer.invoke(IPC.reportGet),
+  openReport: () => ipcRenderer.send(IPC.reportOpen),
+  saveReport: (png) => ipcRenderer.invoke(IPC.reportSave, png),
+  copyReport: (png) => ipcRenderer.invoke(IPC.reportCopy, png),
+  finishOnboarding: (result) => ipcRenderer.send(IPC.onboardingFinish, result)
 }
 
 contextBridge.exposeInMainWorld('roastPet', api)

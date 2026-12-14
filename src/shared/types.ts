@@ -1,7 +1,7 @@
 // Types shared between the main process, preload and renderers.
 
 /** The pet's emotional state. Drives colour, face and animation. */
-export type Mood = 'idle' | 'happy' | 'judging' | 'laughing' | 'angry' | 'sleepy'
+export type Mood = 'idle' | 'happy' | 'judging' | 'laughing' | 'angry' | 'sleepy' | 'sad'
 
 /**
  * Size of the transparent pet window, in device-independent pixels.
@@ -36,7 +36,14 @@ export const IPC = {
   remindersGet: 'reminders:get',
   remindersSave: 'reminders:save',
   dataOverview: 'data:overview',
-  dataDeleteAll: 'data:delete-all'
+  dataDeleteAll: 'data:delete-all',
+  progressGet: 'progress:get',
+  progressSetWorn: 'progress:set-worn',
+  reportGet: 'report:get',
+  reportOpen: 'report:open',
+  reportSave: 'report:save',
+  reportCopy: 'report:copy',
+  onboardingFinish: 'onboarding:finish'
 } as const
 
 /** Global cursor position, relative to the pet window's top-left corner (may be outside it). */
@@ -72,6 +79,16 @@ export type PetCommand =
   | { type: 'appearance'; scale: number; theme: PetTheme }
   /** A reminder bubble with "Done" and "Snooze" buttons. */
   | { type: 'reminder'; id: string; text: string; mood?: Mood }
+  /** Accessories the pet wears (unlocked by levelling up and not taken off in settings). */
+  | { type: 'accessories'; items: Accessory[] }
+  /** Jump for joy with a burst of sparkles (level up, achievement). */
+  | { type: 'celebrate' }
+  /** A little hop dance (music). */
+  | { type: 'dance' }
+  /** Dizzy eyes for a moment (after being shaken). */
+  | { type: 'dizzy' }
+  /** First appearance: drops in from above after hatching. */
+  | { type: 'hatch' }
 
 // ---------- Roasting ----------
 
@@ -112,6 +129,12 @@ export interface Settings {
   petSize: PetSize
   petTheme: PetTheme
   launchOnStartup: boolean
+  /** What the pet is called and what it calls you (local only, never sent to an AI). */
+  petName: string
+  userName: string
+  /** The daily Roast Report card, shown at reportTime ("HH:MM"). */
+  reportEnabled: boolean
+  reportTime: string
   ai: AiSettings
 }
 
@@ -122,7 +145,11 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'ai' | 'launchOnStartup'> = {
   soundOn: true,
   quietHours: { enabled: false, from: '23:00', to: '08:00' },
   petSize: 'medium',
-  petTheme: 'sky'
+  petTheme: 'sky',
+  petName: 'Blobby',
+  userName: '',
+  reportEnabled: true,
+  reportTime: '21:00'
 }
 
 /** Settings plus read-only facts the settings window shows. */
@@ -142,6 +169,78 @@ export type SettingsPatch = Partial<Omit<Settings, 'ai' | 'quietHours'>> & {
 export interface OllamaInfo {
   running: boolean
   models: string[]
+}
+
+// ---------- Progress: XP, evolution, streaks, achievements ----------
+
+export type Accessory = 'glasses' | 'headphones' | 'chai' | 'crown'
+
+/** Evolution: each accessory unlocks at a level, and the pet gets a new title. */
+export const EVOLUTION: { accessory: Accessory; level: number; emoji: string; label: string; stage: string }[] = [
+  { accessory: 'glasses', level: 3, emoji: '🤓', label: 'Glasses', stage: 'Smart Blob' },
+  { accessory: 'headphones', level: 5, emoji: '🎧', label: 'Headphones', stage: 'Vibe Blob' },
+  { accessory: 'chai', level: 8, emoji: '☕', label: 'Chai cup', stage: 'Chai Blob' },
+  { accessory: 'crown', level: 12, emoji: '👑', label: 'Crown', stage: 'Royal Blob' }
+]
+
+/** Total XP needed to reach a level (level 1 = 0 XP). One XP per productive minute. */
+export const xpForLevel = (level: number): number => 30 * level * (level - 1)
+
+export const stageFor = (level: number): string =>
+  [...EVOLUTION].reverse().find((e) => level >= e.level)?.stage ?? 'Baby Blob'
+
+export interface AchievementView {
+  id: string
+  emoji: string
+  title: string
+  desc: string
+  /** Hidden until unlocked. */
+  secret: boolean
+  /** When it was unlocked (ms), or undefined. */
+  unlockedAt?: number
+}
+
+export interface ProgressView {
+  level: number
+  xp: number
+  /** XP where the current level started and where the next one begins. */
+  levelStartXp: number
+  nextLevelXp: number
+  stage: string
+  accessories: { id: Accessory; emoji: string; label: string; level: number; unlocked: boolean; worn: boolean }[]
+  streak: { count: number; best: number; productiveMinutesToday: number; goalMinutes: number }
+  achievements: AchievementView[]
+}
+
+// ---------- Daily Roast Report ----------
+
+export interface ReportData {
+  /** YYYY-MM-DD */
+  day: string
+  petName: string
+  userName: string
+  totalSeconds: number
+  byCategory: Record<Category, number>
+  top: { name: string; category: Category; seconds: number }[]
+  /** 0..100, or null if there is too little data. */
+  score: number | null
+  scoreLabel: string
+  title: string
+  bestRoast: string | null
+  level: number
+  stage: string
+  accessories: Accessory[]
+  theme: PetTheme
+  streak: number
+  achievementsToday: { emoji: string; title: string }[]
+}
+
+// ---------- Onboarding ----------
+
+export interface OnboardingResult {
+  petName: string
+  userName: string
+  personality: Personality | 'mix'
 }
 
 // ---------- Reminders ----------
@@ -301,4 +400,16 @@ export interface RoastPetApi {
   getDataOverview: () => Promise<DataOverview>
   /** Erase all tracked activity (app/site times). */
   deleteAllData: () => Promise<void>
+
+  // Progress, report, onboarding
+  getProgress: () => Promise<ProgressView>
+  /** Put an unlocked accessory on or take it off. */
+  setAccessoryWorn: (id: Accessory, worn: boolean) => Promise<ProgressView>
+  /** Today's Roast Report (or the day the report window was opened for). */
+  getReport: () => Promise<ReportData>
+  openReport: () => void
+  /** Save the rendered card (PNG data URL) with a save dialog. Resolves to true if saved. */
+  saveReport: (pngDataUrl: string) => Promise<boolean>
+  copyReport: (pngDataUrl: string) => Promise<boolean>
+  finishOnboarding: (result: OnboardingResult) => void
 }

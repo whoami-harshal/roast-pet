@@ -20,6 +20,7 @@ import type { Reminders } from './reminders'
 import type { Roaster } from './roast/roaster'
 import { clockTime, type Trigger } from './roast/rules'
 import { getSettingsView, updateSettings } from './settings'
+import { updateState } from './store'
 
 const CATEGORIES: Category[] = ['productive', 'neutral', 'distracting']
 
@@ -107,6 +108,8 @@ export function registerSettingsIpc(deps: { roaster: Roaster; reminders: Reminde
   )
   ipcMain.handle(IPC.dataDeleteAll, () => {
     deleteAllActivity()
+    // Today's pet lines mention app names too.
+    updateState({ saidToday: undefined })
     roaster.clearHistory()
   })
 }

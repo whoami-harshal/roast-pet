@@ -8,6 +8,7 @@ import type {
   PetMode,
   PetSize,
   PetTheme,
+  ProgressView,
   Reminder,
   RoastIntensity,
   RoastLanguage,
@@ -242,6 +243,13 @@ const MODES: Choice<PetMode>[] = [
   { value: 'mixed', emoji: '✨', title: 'Mixed', desc: 'Roasts, praise and reminders. The full pet.' }
 ]
 
+function nameInput(value: string, placeholder: string, onSave: (v: string) => void): HTMLInputElement {
+  const input = h('input', { class: 'input', value, placeholder, maxlength: '24', style: 'width:200px' })
+  input.addEventListener('change', () => onSave(input.value.trim()))
+  input.addEventListener('keydown', (e) => e.key === 'Enter' && input.blur())
+  return input
+}
+
 function generalPage(): HTMLElement {
   const cooldownValue = h('span', { class: 'slider-value', text: `${view.roastCooldownMinutes} min` })
   const cooldown = h('input', { type: 'range', min: '5', max: '60', step: '5', value: String(view.roastCooldownMinutes) })
@@ -265,6 +273,12 @@ function generalPage(): HTMLElement {
     h('h1', { text: 'General' }),
     h('p', { class: 'lead', text: 'What your pet is for, and when it may speak up.' }),
     card('Mode', null, choices(MODES, view.mode, (mode) => void patch({ mode }, 'Mode updated'))),
+    card(
+      'Names',
+      'Only used on this computer (never sent to an AI).',
+      row('Pet name', null, nameInput(view.petName, 'Blobby', (petName) => void patch({ petName }, 'Name saved'))),
+      row('Your name', 'Shown on your Roast Report.', nameInput(view.userName, 'Your name', (userName) => void patch({ userName }, 'Name saved')))
+    ),
     card(
       'Behaviour',
       null,
@@ -980,7 +994,7 @@ function dataPage(): HTMLElement {
       ),
       card(
         'Files',
-        'Settings and reminders are in state.json, app rules in activity-config.json, times in activity.db.',
+        'Settings, reminders, progress and today\'s pet lines are in state.json, app rules in activity-config.json, times in activity.db.',
         h('pre', { text: d.folder })
       ),
       h(
@@ -989,7 +1003,7 @@ function dataPage(): HTMLElement {
         h(
           'div',
           { class: 'row', style: 'padding:0' },
-          h('div', {}, h('h2', { text: 'Delete all activity data' }), h('p', { class: 'card-desc', text: 'Erases every stored app and site time. Settings and reminders stay.' })),
+          h('div', {}, h('h2', { text: 'Delete all activity data' }), h('p', { class: 'card-desc', text: 'Erases every stored app and site time and today\'s pet lines. Settings, reminders and progress stay.' })),
           h('button', {
             class: 'btn danger',
             text: 'Delete all',
@@ -1010,12 +1024,132 @@ function dataPage(): HTMLElement {
   return root
 }
 
+// ---------- Progress ----------
+
+function progressPage(): HTMLElement {
+  const root = h('div', {}, h('h1', { text: 'Progress' }), h('p', { class: 'lead', text: 'Productive time earns XP. Level up and your pet evolves.' }))
+  void (async () => {
+    let p: ProgressView = await api.getProgress()
+    const span = Math.max(1, p.nextLevelXp - p.levelStartXp)
+    const pct = Math.min(100, ((p.xp - p.levelStartXp) / span) * 100)
+    const streakPct = Math.min(100, (p.streak.productiveMinutesToday / p.streak.goalMinutes) * 100)
+
+    const accessories = h('div', { class: 'gear' })
+    const drawGear = (): void =>
+      accessories.replaceChildren(
+        ...p.accessories.map((a) =>
+          h(
+            'div',
+            { class: `gear-item${a.unlocked ? '' : ' locked'}` },
+            h('span', { class: 'gear-emoji', text: a.unlocked ? a.emoji : '🔒' }),
+            h('div', {}, h('div', { class: 'row-label', text: a.label }), h('div', { class: 'row-hint', text: a.unlocked ? 'Unlocked' : `Level ${a.level}` })),
+            a.unlocked
+              ? toggle(
+                  a.worn,
+                  async (worn) => {
+                    p = await api.setAccessoryWorn(a.id, worn)
+                    toast(worn ? `${a.label} on` : `${a.label} off`)
+                  },
+                  `Wear ${a.label}`
+                )
+              : ''
+          )
+        )
+      )
+    drawGear()
+
+    const unlocked = p.achievements.filter((a) => a.unlockedAt).length
+    root.append(
+      h(
+        'section',
+        { class: 'card level-card' },
+        h(
+          'div',
+          { class: 'level-head' },
+          h('div', { class: 'level-badge', text: String(p.level) }),
+          h(
+            'div',
+            { style: 'flex:1' },
+            h('div', { class: 'level-stage', text: p.stage }),
+            h('div', { class: 'row-hint', text: `${p.xp - p.levelStartXp} / ${span} XP to level ${p.level + 1}` }),
+            h('div', { class: 'xp-bar' }, h('i', { style: `width:${pct}%` }))
+          )
+        ),
+        h('div', { class: 'row-hint', style: 'margin-top:12px', text: '1 XP per productive minute · 25 XP per achievement · 20 XP per streak day' })
+      ),
+      card('Evolution', 'Accessories unlock as you level up. Take any of them off if you like.', accessories),
+      card(
+        'Streak',
+        `A day counts once you have ${p.streak.goalMinutes} productive minutes. Miss a day and your pet will be sad.`,
+        h(
+          'div',
+          { class: 'streak' },
+          h('div', { class: 'streak-num' }, h('span', { text: '🔥' }), String(p.streak.count)),
+          h(
+            'div',
+            { style: 'flex:1' },
+            h('div', { class: 'row-label', text: p.streak.count === 1 ? '1 day' : `${p.streak.count} days` }),
+            h('div', { class: 'row-hint', text: `Best: ${p.streak.best} · Today: ${p.streak.productiveMinutesToday} / ${p.streak.goalMinutes} min` }),
+            h('div', { class: 'xp-bar streak-bar' }, h('i', { style: `width:${streakPct}%` }))
+          )
+        )
+      ),
+      card(
+        'Achievements',
+        `${unlocked} of ${p.achievements.length} unlocked.`,
+        h(
+          'div',
+          { class: 'badges' },
+          ...p.achievements.map((a) => {
+            const hidden = a.secret && !a.unlockedAt
+            return h(
+              'div',
+              { class: `badge${a.unlockedAt ? ' got' : ''}`, title: a.unlockedAt ? `Unlocked ${new Date(a.unlockedAt).toLocaleDateString()}` : '' },
+              h('span', { class: 'badge-emoji', text: hidden ? '❓' : a.emoji }),
+              h('div', { class: 'badge-title', text: hidden ? 'Secret' : a.title }),
+              h('div', { class: 'badge-desc', text: hidden ? 'Keep playing to find out.' : a.desc })
+            )
+          })
+        )
+      ),
+      card(
+        'Daily Roast Report',
+        'A shareable card with your stats, a productivity score, a title and the best roast of the day.',
+        row(
+          'Show it every day at',
+          'The pet presents it if you are around.',
+          (() => {
+            const t = h('input', { class: 'input', type: 'time', value: view.reportTime, disabled: !view.reportEnabled })
+            t.addEventListener('change', () => void patch({ reportTime: t.value }))
+            return h(
+              'div',
+              { class: 'row-control' },
+              t,
+              toggle(
+                view.reportEnabled,
+                (reportEnabled) => {
+                  t.disabled = !reportEnabled
+                  void patch({ reportEnabled })
+                },
+                'Daily report'
+              )
+            )
+          })()
+        ),
+        h('div', { class: 'add-row' }, h('button', { class: 'btn primary', text: "See today's report", on: { click: () => api.openReport() } }))
+      )
+    )
+  })()
+  return root
+}
+
 // ---------- Navigation ----------
 
 const PAGES: { id: string; icon: string; label: string; render: () => HTMLElement }[] = [
   { id: 'general', icon: '🏠', label: 'General', render: generalPage },
   { id: 'personality', icon: '🎭', label: 'Personality', render: personalityPage },
   { id: 'look', icon: '🫧', label: 'Look', render: lookPage },
+  { id: 'progress', icon: '🏆', label: 'Progress', render: progressPage },
   { id: 'reminders', icon: '⏰', label: 'Reminders', render: remindersPage },
   { id: 'apps', icon: '📊', label: 'Apps & sites', render: appsPage },
   { id: 'privacy', icon: '🔒', label: 'Privacy', render: privacyPage },

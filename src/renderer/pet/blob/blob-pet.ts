@@ -1,4 +1,5 @@
-import type { Mood, PetTheme } from '@shared/types'
+import type { Accessory, Mood, PetTheme } from '@shared/types'
+import { drawAccessories } from './accessories'
 import { drawFace } from './face'
 import { approach, clamp, css, easeInOutCubic, lerp, lerpHsl, rand, Spring } from './math'
 import { DRAGGED_FACE, FACE_KEYS, MOODS, THEMES, type FaceParams, type Palette } from './moods'
@@ -78,6 +79,9 @@ export class BlobPet {
   private talk = 0 // mouth flap while speaking, decays to 0
   private thinkingT = -1 // seconds spent thinking, -1 = not thinking
   private sizeK = 1 // pet size setting; the whole pet is scaled around its feet
+  private accessories = new Set<Accessory>()
+  private danceLeft = 0 // hops left in a dance
+  private danceSide = 1
 
   // Interaction.
   private hovered = false
@@ -119,6 +123,49 @@ export class BlobPet {
     this.sizeK = clamp(scale, 0.5, 1.5)
     MOODS.idle.palette = THEMES[theme] ?? THEMES.sky
     this.settled = false
+  }
+
+  /** Evolution accessories to wear. */
+  setAccessories(items: Accessory[]): void {
+    this.accessories = new Set(items)
+    this.settled = false
+  }
+
+  /** Level up / achievement: a big happy jump in a burst of sparkles. */
+  celebrate(): void {
+    this.setMood('happy', 2500)
+    this.lift = Math.max(this.lift, 0.01)
+    this.liftV = 420
+    this.squash.velocity -= 4
+    const top = this.groundY - this.body.height
+    for (let i = 0; i < 14; i++) this.particles.sparkle(this.width / 2 + rand(-70, 70), top + rand(-30, 40))
+    this.particles.text(this.width / 2 + rand(-30, 30), top - 10, '★')
+    this.settled = false
+  }
+
+  /** Hop from side to side a few times (music!). */
+  dance(hops = 6): void {
+    this.danceLeft = hops
+    this.settled = false
+  }
+
+  /** Dizzy eyes for a while (after being shaken). */
+  makeDizzy(seconds = 2.6): void {
+    this.dizzyT = seconds
+    this.squash.velocity += 5
+    this.settled = false
+  }
+
+  /** First appearance: drops in from above, splat, and a shower of eggshell and sparkles. */
+  hatch(): void {
+    this.lift = 190
+    this.liftV = 0
+    this.settled = false
+    const top = this.groundY - 230
+    for (let i = 0; i < 10; i++) {
+      this.particles.drop(this.width / 2 + rand(-30, 30), top + rand(0, 20), rand(-160, 160), rand(-200, -60), { h: 45, s: 70, l: 93 })
+      this.particles.sparkle(this.width / 2 + rand(-60, 60), top + rand(-20, 50))
+    }
   }
 
   /** Window point -> unscaled pet space (inverse of the size transform in draw). */
@@ -306,6 +353,7 @@ export class BlobPet {
       this.liftV !== 0 ||
       this.giggleT > 0 ||
       this.dizzyT > 0 ||
+      this.danceLeft > 0 ||
       this.mood === 'happy' ||
       this.squash.moving ||
       this.tilt.moving ||
@@ -457,8 +505,15 @@ export class BlobPet {
       }
     }
 
-    // Happy: little bounces on the spot.
     const grounded = this.lift === 0 && this.liftV === 0
+    // Dancing: hop and lean left, right, left...
+    if (this.danceLeft > 0 && grounded && !this.held && !this.walk) {
+      this.danceLeft--
+      this.danceSide = -this.danceSide
+      this.tilt.target = this.danceLeft > 0 ? this.danceSide * 0.2 : 0
+      if (this.danceLeft > 0) this.hop(rand(220, 260))
+    }
+    // Happy: little bounces on the spot.
     if (this.mood === 'happy' && grounded && !this.held && !this.walk) {
       this.bounceTimer -= dt
       if (this.bounceTimer <= 0) {
@@ -554,6 +609,14 @@ export class BlobPet {
           this.particles.zzz(cx + halfW * 0.45, top - 2)
         }
         break
+      case 'sad':
+        if (this.particleClock >= 2.4) {
+          this.particleClock = 0
+          const side = Math.random() < 0.5 ? -1 : 1
+          const eyeY = this.groundY - this.lift - this.body.height * 0.5 * s.y
+          this.particles.drop(cx + side * 24 * s.x, eyeY + 12, side * rand(5, 15), rand(10, 30), { h: 205, s: 90, l: 78 })
+        }
+        break
       case 'happy':
       case 'laughing':
         if (this.particleClock >= (this.mood === 'happy' ? 0.6 : 0.35)) {
@@ -644,18 +707,15 @@ export class BlobPet {
     this.drawBody(ctx, path)
 
     const core = this.body.core()
-    drawFace(
-      ctx,
-      this.face,
-      {
-        cx: core.x + this.lookX.value * 4,
-        eyeY: -h * 0.5 + core.y + this.lookY.value * 3,
-        lookX: this.lookX.value,
-        lookY: this.lookY.value,
-        blink: this.blink
-      },
-      this.palette
-    )
+    const faceAt = {
+      cx: core.x + this.lookX.value * 4,
+      eyeY: -h * 0.5 + core.y + this.lookY.value * 3,
+      lookX: this.lookX.value,
+      lookY: this.lookY.value,
+      blink: this.blink
+    }
+    drawFace(ctx, this.face, faceAt, this.palette)
+    drawAccessories(ctx, this.accessories, { h, rx: this.body.width / 2, cx: faceAt.cx, eyeY: faceAt.eyeY, time: this.time })
     ctx.restore()
 
     this.particles.draw(ctx, this.palette)

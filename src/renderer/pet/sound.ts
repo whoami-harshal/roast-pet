@@ -7,7 +7,8 @@ const PITCH: Record<Mood, number> = {
   judging: 470,
   laughing: 720,
   angry: 380,
-  sleepy: 320
+  sleepy: 320,
+  sad: 300
 }
 
 /**

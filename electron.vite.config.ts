@@ -17,7 +17,9 @@ export default defineConfig({
       rollupOptions: {
         input: {
           pet: resolve(__dirname, 'src/renderer/pet/index.html'),
-          settings: resolve(__dirname, 'src/renderer/settings/index.html')
+          settings: resolve(__dirname, 'src/renderer/settings/index.html'),
+          report: resolve(__dirname, 'src/renderer/report/index.html'),
+          onboarding: resolve(__dirname, 'src/renderer/onboarding/index.html')
         }
       }
     }

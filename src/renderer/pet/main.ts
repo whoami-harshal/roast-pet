@@ -48,6 +48,21 @@ window.roastPet.onCommand((command) => {
     case 'reminder':
       speech.say(command.text, command.mood, { reminderId: command.id })
       break
+    case 'accessories':
+      pet.setAccessories(command.items)
+      break
+    case 'celebrate':
+      pet.celebrate()
+      break
+    case 'dance':
+      pet.dance()
+      break
+    case 'dizzy':
+      pet.makeDizzy()
+      break
+    case 'hatch':
+      pet.hatch()
+      break
   }
   wake()
 })

@@ -1009,3 +1009,122 @@ pre {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Progress page ---------- */
+
+.level-card {
+  background:
+    radial-gradient(400px 180px at 0% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%),
+    var(--card);
+}
+.level-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.level-badge {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 800;
+  color: #0c0c16;
+  background: var(--grad);
+  box-shadow: 0 8px 26px color-mix(in srgb, var(--accent) 35%, transparent);
+  animation: pop 0.5s var(--ease) both;
+}
+.level-stage {
+  font-size: 20px;
+  font-weight: 800;
+}
+.xp-bar {
+  height: 10px;
+  border-radius: 5px;
+  background: #10101a;
+  margin-top: 10px;
+  overflow: hidden;
+}
+.xp-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--grad);
+  transform-origin: left;
+  animation: grow 0.9s var(--ease) both;
+}
+.streak-bar i {
+  background: linear-gradient(90deg, #ffb35c, #ff6b81);
+}
+.gear {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.gear-item {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+}
+.gear-item.locked {
+  opacity: 0.55;
+}
+.gear-emoji {
+  font-size: 26px;
+}
+.streak {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.streak-num {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 34px;
+  font-weight: 800;
+}
+.badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.badge {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  opacity: 0.5;
+  filter: grayscale(1);
+  transition:
+    transform 0.2s var(--ease),
+    opacity 0.2s;
+}
+.badge.got {
+  opacity: 1;
+  filter: none;
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
+  background: color-mix(in srgb, var(--warn) 7%, var(--card-2));
+}
+.badge:hover {
+  transform: translateY(-2px);
+}
+.badge-emoji {
+  font-size: 24px;
+}
+.badge-title {
+  font-weight: 700;
+  margin-top: 4px;
+}
+.badge-desc {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  margin-top: 2px;
+}
