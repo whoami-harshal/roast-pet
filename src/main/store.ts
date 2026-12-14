@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Accessory, AiSettings, PetMode, PetSize, PetTheme, Personality, QuietHours, Reminder } from '@shared/types'
+import { log } from './log'
 
 /** XP, streak and achievements (see main/progress). */
 export interface ProgressState {
@@ -57,6 +58,7 @@ export interface AppState {
   userName?: string
   reportEnabled?: boolean
   reportTime?: string
+  dndFullscreen?: boolean
   /** Day (YYYY-MM-DD) the report was last shown automatically. */
   lastReportDay?: string
   progress?: ProgressState
@@ -90,6 +92,6 @@ export function updateState(patch: Partial<AppState>): void {
     writeFileSync(tmp, JSON.stringify(cache, null, 2))
     renameSync(tmp, file())
   } catch (err) {
-    console.error('Failed to save state', err)
+    log.error('Failed to save state', err)
   }
 }

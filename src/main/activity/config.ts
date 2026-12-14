@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ActivityConfig, AppRule, Category, SiteRule } from '@shared/types'
+import { log } from '../log'
 
 export type { ActivityConfig, AppRule, SiteRule }
 
@@ -152,7 +153,7 @@ export function getActivityConfig(): ActivityConfig {
     }
   } catch (err) {
     // A broken file must never stop the pet; fall back to defaults and leave the file for the user to fix.
-    console.error('activity-config.json is invalid, using defaults', err)
+    log.warn('activity-config.json is invalid, using defaults', err)
   }
   return current
 }
@@ -164,7 +165,7 @@ export function saveActivityConfig(config: ActivityConfig): void {
     writeFileSync(tmp, JSON.stringify(config, null, 2))
     renameSync(tmp, configPath())
   } catch (err) {
-    console.error('Failed to save activity config', err)
+    log.error('Failed to save activity config', err)
   }
 }
 

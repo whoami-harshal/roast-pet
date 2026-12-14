@@ -5,6 +5,7 @@ import { claudeChat } from './claude'
 import { checkOllama, ollamaChat, pickModel, warmUp } from './ollama'
 import { cleanReply, systemPrompt, topToday, userPrompt, type RoastRequest } from './prompt'
 import { getAiSettings, getClaudeApiKey } from './settings'
+import { log } from '../log'
 
 /** The most an AI line may take, start to finish. After that: a pre-written line. */
 export const AI_TIMEOUT_MS = 15_000
@@ -51,7 +52,7 @@ export async function generateAiLine(
     return cleanReply(await run())
   } catch (err) {
     if (signal.aborted) onTimeout?.()
-    console.warn(`AI roast failed (${settings.provider}):`, err instanceof Error ? err.message : err)
+    log.warn(`AI roast failed (${settings.provider})`, err instanceof Error ? err.message : err)
     return null
   } finally {
     thinking(false)

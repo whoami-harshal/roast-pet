@@ -1,4 +1,5 @@
 import type { BlobPet } from './blob/blob-pet'
+import type { Effect } from './sound'
 import type { Behavior } from './behavior'
 import type { Speech } from './speech'
 
@@ -19,7 +20,8 @@ export function setupInteraction(
   behavior: Behavior,
   speech: Speech,
   wake: () => void,
-  onTripleClick: () => void
+  onTripleClick: () => void,
+  playEffect: (fx: Effect) => void = () => undefined
 ): void {
   const api = window.roastPet
   let interactive = false
@@ -54,6 +56,8 @@ export function setupInteraction(
   }
 
   api.onCursor(({ x, y }) => {
+    // Near the pet (or over its bubble): smoother calm breathing; far away: fewer frames.
+    pet.setAttention(Math.hypot(x - canvas.clientWidth / 2, y - pet.restingHeadY()) < 260)
     behavior.noteCursor(x, y)
     if (!press) updateHover(x, y)
     wake()
@@ -104,14 +108,17 @@ export function setupInteraction(
     api.dragEnd()
     if (moved) {
       pet.drop()
+      playEffect('squish')
     } else {
       pet.release()
       if (!cancelled && e) {
         const now = performance.now()
         clickCount = now - lastClickAt < MULTI_CLICK_MS ? clickCount + 1 : 1
         lastClickAt = now
-        if (clickCount === 1) pet.poke(e.clientX, e.clientY)
-        else if (clickCount === 2) pet.spin()
+        if (clickCount === 1) {
+          pet.poke(e.clientX, e.clientY)
+          playEffect('boing')
+        } else if (clickCount === 2) pet.spin()
         else if (clickCount === 3) onTripleClick()
       }
     }

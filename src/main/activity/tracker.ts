@@ -1,10 +1,11 @@
 import { EventEmitter } from 'node:events'
-import { powerMonitor } from 'electron'
+import { powerMonitor, screen, type Rectangle } from 'electron'
 import type { Category } from '@shared/types'
 import { classify, type Activity, type WindowInfo } from './classify'
 import { getActivityConfig } from './config'
 import { addUsage, closeActivityDb } from './db'
 import { macPermissions } from './mac-permissions'
+import { log } from '../log'
 
 const SAMPLE_EVERY_MS = 5000
 /** No mouse/keyboard for this long means the user is away (pet gets sleepy, time stops counting). */
@@ -28,12 +29,14 @@ export interface ActivitySample {
 
 export interface TrackerEvents {
   sample: [ActivitySample]
+  /** A fullscreen game or video started (true) or ended (false). */
+  fullscreen: [boolean]
   away: []
   back: [awaySeconds: number]
 }
 
 type ActiveWindowFn = (options?: { accessibilityPermission?: boolean; screenRecordingPermission?: boolean }) => Promise<
-  { title: string; owner: { name: string; path: string }; url?: string } | undefined
+  { title: string; owner: { name: string; path: string }; url?: string; bounds: Rectangle } | undefined
 >
 
 /**
@@ -48,6 +51,11 @@ export class ActivityTracker extends EventEmitter<TrackerEvents> {
   private locked = false
   private activeWindow: ActiveWindowFn | null = null
   private failures = 0
+  private fullscreen = false
+
+  get isFullscreen(): boolean {
+    return this.fullscreen
+  }
 
   async start(): Promise<void> {
     if (this.timer) return
@@ -55,7 +63,7 @@ export class ActivityTracker extends EventEmitter<TrackerEvents> {
       // get-windows is an ES module; load it on demand.
       this.activeWindow = (await import('get-windows')).activeWindow as ActiveWindowFn
     } catch (err) {
-      console.error('Activity tracking unavailable: could not load get-windows', err)
+      log.error('Activity tracking unavailable: could not load get-windows', err)
     }
     powerMonitor.on('lock-screen', () => (this.locked = true))
     powerMonitor.on('unlock-screen', () => (this.locked = false))
@@ -80,6 +88,11 @@ export class ActivityTracker extends EventEmitter<TrackerEvents> {
     this.updateAway(away, now)
 
     const activity = this.locked ? null : await this.readActivity()
+    const fullscreen = !this.locked && this.lastWindowFullscreen
+    if (fullscreen !== this.fullscreen) {
+      this.fullscreen = fullscreen
+      this.emit('fullscreen', fullscreen)
+    }
     const current = activity && activity.kind !== 'private' ? activity : null
 
     // Count the time if the user is here, or if they're watching a video hands-off.
@@ -97,7 +110,10 @@ export class ActivityTracker extends EventEmitter<TrackerEvents> {
     })
   }
 
+  private lastWindowFullscreen = false
+
   private async readActivity(): Promise<Activity | null> {
+    this.lastWindowFullscreen = false
     if (!this.activeWindow) return null
     try {
       const perms = macPermissions()
@@ -108,12 +124,13 @@ export class ActivityTracker extends EventEmitter<TrackerEvents> {
         accessibilityPermission: perms.accessibility
       })
       this.failures = 0
+      this.lastWindowFullscreen = !!win && isFullscreenWindow(win.bounds, win.owner.name, win.title)
       const info: WindowInfo | undefined = win
         ? { title: win.title, ownerName: win.owner.name, ownerPath: win.owner.path, url: win.url }
         : undefined
       return classify(info, getActivityConfig(), process.execPath)
     } catch (err) {
-      if (this.failures++ === 0) console.error('Could not read the active window', err)
+      if (this.failures++ === 0) log.warn('Could not read the active window', err)
       return null
     }
   }
@@ -128,4 +145,21 @@ export class ActivityTracker extends EventEmitter<TrackerEvents> {
       this.emit('back', Math.round((now - this.awaySince) / 1000))
     }
   }
+}
+
+/** The desktop itself also covers the whole screen; it doesn't count as fullscreen. */
+const DESKTOP_OWNERS = ['windows explorer', 'explorer', 'explorer.exe', 'finder']
+
+/**
+ * Does this window cover a whole display (a fullscreen game, video or presentation)?
+ * Only the size is used; the title just tells the desktop apart from a real window.
+ */
+export function isFullscreenWindow(bounds: Rectangle, ownerName: string, title: string): boolean {
+  if (DESKTOP_OWNERS.includes(ownerName.toLowerCase()) && (title === '' || title === 'Program Manager')) return false
+  // Windows reports physical pixels; Electron's displays are in DIPs.
+  const b = process.platform === 'win32' ? screen.screenToDipRect(null, bounds) : bounds
+  return screen.getAllDisplays().some((d) => {
+    const s = d.bounds
+    return Math.abs(b.x - s.x) <= 2 && Math.abs(b.y - s.y) <= 2 && b.width >= s.width - 2 && b.height >= s.height - 2
+  })
 }

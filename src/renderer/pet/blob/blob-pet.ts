@@ -80,6 +80,7 @@ export class BlobPet {
   private thinkingT = -1 // seconds spent thinking, -1 = not thinking
   private sizeK = 1 // pet size setting; the whole pet is scaled around its feet
   private accessories = new Set<Accessory>()
+  private attention = true // the cursor is near: breathe a little more smoothly
   private danceLeft = 0 // hops left in a dance
   private danceSide = 1
 
@@ -125,6 +126,11 @@ export class BlobPet {
     this.settled = false
   }
 
+  /** Whether the user is probably looking at the pet (cursor nearby). Only changes the calm frame rate. */
+  setAttention(near: boolean): void {
+    this.attention = near
+  }
+
   /** Evolution accessories to wear. */
   setAccessories(items: Accessory[]): void {
     this.accessories = new Set(items)
@@ -140,6 +146,14 @@ export class BlobPet {
     const top = this.groundY - this.body.height
     for (let i = 0; i < 14; i++) this.particles.sparkle(this.width / 2 + rand(-70, 70), top + rand(-30, 40))
     this.particles.text(this.width / 2 + rand(-30, 30), top - 10, '★')
+    this.settled = false
+  }
+
+  /** Shown again after being hidden: a small pop and a blink. */
+  appear(): void {
+    this.squash.velocity -= 5
+    this.hop(240)
+    this.blinkNow()
     this.settled = false
   }
 
@@ -215,8 +229,14 @@ export class BlobPet {
     const dy = y - e.y
     const d = Math.hypot(dx, dy)
     const f = clamp(d / 160, 0, 1)
-    this.lookX.target = d < 1 ? 0 : (dx / d) * f
-    this.lookY.target = d < 1 ? 0 : (dy / d) * f
+    const tx = d < 1 ? 0 : (dx / d) * f
+    const ty = d < 1 ? 0 : (dy / d) * f
+    // Far away, small cursor moves barely change where the eyes point. Move them only once the
+    // direction has changed noticeably (like real eye saccades): far fewer frames to draw.
+    const step = d > 220 ? 0.14 : 0.03
+    if (Math.hypot(tx - this.lookX.target, ty - this.lookY.target) < step) return
+    this.lookX.target = tx
+    this.lookY.target = ty
   }
 
   hitTest(wx: number, wy: number): boolean {
@@ -370,8 +390,11 @@ export class BlobPet {
       lookMoving(this.lookY)
     if (gentle) return 30
 
-    // Only breathing and the slow ripple: a low frame rate is indistinguishable.
-    return this.mood === 'sleepy' ? 6 : 10
+    // Only breathing and the slow ripple. Every frame of a transparent window costs several ms
+    // of CPU, so calm breathing runs at a few frames per second (it is slow and subtle anyway).
+    // Even fewer while the user works elsewhere on screen and isn't looking at the pet.
+    if (this.mood === 'sleepy') return 3
+    return this.attention ? 5 : 3
   }
 
   // ---------- Simulation ----------
@@ -650,7 +673,8 @@ export class BlobPet {
 
   private scales(): { x: number; y: number } {
     const breath = Math.sin(this.breathPhase * Math.PI * 2) * this.breathDepth
-    const sq = this.squash.value + breath
+    // Clamped: many kicks in a row (spammed clicks or commands) must never flip the body inside out.
+    const sq = clamp(this.squash.value + breath, -0.45, 0.45)
     return { x: (1 + sq * 0.9) * this.puff, y: (1 - sq) * this.puff }
   }
 

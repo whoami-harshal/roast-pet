@@ -6,6 +6,7 @@ import { getTodaySummary, localDay } from './activity/db'
 import type { Progress } from './progress/progress'
 import { getSettings } from './settings'
 import { loadState, updateState, type SaidLine } from './store'
+import { log } from './log'
 
 const GAMES = ['Steam', 'Epic Games', 'Xbox', 'Riot / Valorant / League', 'Minecraft', 'Roblox', 'Other games']
 const STREAMING = ['Netflix', 'Prime Video', 'Hotstar', 'Disney+', 'Crunchyroll', 'VLC', 'PowerDVD']
@@ -136,7 +137,7 @@ export async function copyReportImage(dataUrl: unknown): Promise<boolean> {
     await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })])
     return true
   } catch (err) {
-    console.error('Could not copy the report', err)
+    log.error('Could not copy the report', err)
     return false
   }
 }

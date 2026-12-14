@@ -20,12 +20,13 @@ export function say(text: string, mood?: Mood, afterMood?: Mood): void {
 }
 
 // Triple-click: the pet answers with a line from the roast library (picked in main).
-setupInteraction(canvas, pet, behavior, speech, wake, () => window.roastPet.poked())
+setupInteraction(canvas, pet, behavior, speech, wake, () => window.roastPet.poked(), (fx) => sound.effect(fx))
 
 window.roastPet.onCommand((command) => {
   switch (command.type) {
     case 'mood':
       pet.setMood(command.mood, command.holdMs)
+      if (command.mood === 'sad') sound.effect('sad')
       break
     case 'userIdle':
       behavior.setUserAway(command.idle)
@@ -53,15 +54,22 @@ window.roastPet.onCommand((command) => {
       break
     case 'celebrate':
       pet.celebrate()
+      sound.effect('tada')
       break
     case 'dance':
       pet.dance()
+      sound.effect('boing')
       break
     case 'dizzy':
       pet.makeDizzy()
       break
     case 'hatch':
       pet.hatch()
+      setTimeout(() => sound.effect('pop'), 550)
+      break
+    case 'appear':
+      pet.appear()
+      sound.effect('pop')
       break
   }
   wake()

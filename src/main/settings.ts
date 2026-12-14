@@ -22,6 +22,12 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 /** Launch on startup only makes sense for the installed app (in dev it would start a bare Electron). */
 const loginItemsAvailable = (): boolean => app.isPackaged && process.platform !== 'linux'
 
+let onDndSettingChanged: (() => void) | null = null
+/** Lets main re-check do-not-disturb when the setting changes. */
+export function onDndSetting(fn: () => void): void {
+  onDndSettingChanged = fn
+}
+
 export function getSettings(): Settings {
   const s = loadState()
   return {
@@ -37,6 +43,7 @@ export function getSettings(): Settings {
     userName: s.userName ?? DEFAULT_SETTINGS.userName,
     reportEnabled: s.reportEnabled ?? DEFAULT_SETTINGS.reportEnabled,
     reportTime: s.reportTime ?? DEFAULT_SETTINGS.reportTime,
+    dndFullscreen: s.dndFullscreen ?? DEFAULT_SETTINGS.dndFullscreen,
     ai: getAiSettings()
   }
 }
@@ -89,6 +96,10 @@ export function updateSettings(patch: SettingsPatch): SettingsView {
   if (typeof patch.userName === 'string') updateState({ userName: cleanName(patch.userName) })
   if (typeof patch.reportEnabled === 'boolean') updateState({ reportEnabled: patch.reportEnabled })
   if (patch.reportTime && TIME.test(patch.reportTime)) updateState({ reportTime: patch.reportTime })
+  if (typeof patch.dndFullscreen === 'boolean') {
+    updateState({ dndFullscreen: patch.dndFullscreen })
+    onDndSettingChanged?.()
+  }
   if (patch.ai) {
     const ai = { ...patch.ai }
     // Cloud AI needs a key; without one, keep the previous provider.

@@ -293,7 +293,12 @@ function generalPage(): HTMLElement {
           h('div', { class: 'slider-wrap' }, cooldown)
         )
       ),
-      row('Sound', 'Little blips while the pet talks.', toggle(view.soundOn, (soundOn) => void patch({ soundOn }), 'Sound')),
+      row('Sound', 'Little blips and boings.', toggle(view.soundOn, (soundOn) => void patch({ soundOn }), 'Sound')),
+      row(
+        'Do not disturb in fullscreen',
+        'Hides during fullscreen games, videos and presentations. Anything it wanted to say waits.',
+        toggle(view.dndFullscreen, (dndFullscreen) => void patch({ dndFullscreen }), 'Do not disturb in fullscreen')
+      ),
       row(
         'Start with my computer',
         view.launchOnStartupAvailable ? 'Opens quietly in the tray when you log in.' : 'Works in the installed app (not in this development build).',
@@ -995,7 +1000,13 @@ function dataPage(): HTMLElement {
       card(
         'Files',
         'Settings, reminders, progress and today\'s pet lines are in state.json, app rules in activity-config.json, times in activity.db.',
-        h('pre', { text: d.folder })
+        h('pre', { text: d.folder }),
+        h(
+          'div',
+          { class: 'add-row' },
+          h('button', { class: 'btn', text: 'Open data folder', on: { click: () => api.showFolder('data') } }),
+          h('button', { class: 'btn ghost', text: 'Open log folder', on: { click: () => api.showFolder('logs') } })
+        )
       ),
       h(
         'section',

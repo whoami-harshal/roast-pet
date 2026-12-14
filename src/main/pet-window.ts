@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, Menu, screen, type MenuItemConstructorOpti
 import { IPC, PERSONALITIES, PET_SCALE, PET_WINDOW, type Mood, type PetCommand, type PetPlacement } from '@shared/types'
 import { getTodaySummary } from './activity/db'
 import { describeDay } from './activity/format'
+import { log } from './log'
 import { loadState, updateState } from './store'
 import { loadPage, openSettingsWindow, secureWebPreferences } from './windows'
 
@@ -42,20 +43,63 @@ export function applyAppearance(): void {
   sendPetCommand({ type: 'appearance', scale: PET_SCALE[s.petSize ?? 'medium'], theme: s.petTheme ?? 'sky' })
 }
 
+/** The user wants the pet shown (tray menu). It can still be away for a moment (fullscreen). */
 export const isPetVisible = (): boolean => !loadState().petHidden
+
+/** Hidden for now by "do not disturb" (a fullscreen game or video), without changing the user's choice. */
+let suppressed = false
+
+/** Is the pet on screen right now? */
+export const isPetOnScreen = (): boolean => isPetVisible() && !suppressed
 
 /** Show or hide the pet (tray menu). A hidden pet stops drawing and stops watching the cursor. */
 export function setPetVisible(visible: boolean): void {
   updateState({ petHidden: !visible })
+  applyVisibility()
+}
+
+/** Do not disturb: step aside during fullscreen games and videos. */
+export function setPetSuppressed(on: boolean): void {
+  if (on === suppressed) return
+  suppressed = on
+  applyVisibility()
+}
+
+let fadeTimer: NodeJS.Timeout | null = null
+
+/** Fade the window in or out over ~180 ms (opacity works on transparent windows too). */
+function fade(win: BrowserWindow, to: 0 | 1, done?: () => void): void {
+  if (fadeTimer) clearInterval(fadeTimer)
+  let opacity = win.getOpacity()
+  fadeTimer = setInterval(() => {
+    if (win.isDestroyed()) return void (fadeTimer && clearInterval(fadeTimer))
+    opacity = to ? Math.min(1, opacity + 0.17) : Math.max(0, opacity - 0.17)
+    win.setOpacity(opacity)
+    if (opacity === to) {
+      if (fadeTimer) clearInterval(fadeTimer)
+      fadeTimer = null
+      done?.()
+    }
+  }, 30)
+}
+
+function applyVisibility(): void {
   const win = getPetWindow()
   if (!win) return
-  if (visible) {
+  const show = isPetOnScreen()
+  if (show && (!win.isVisible() || fadeTimer)) {
+    if (!win.isVisible()) win.setOpacity(0)
     win.showInactive()
     startCursorFeed(win)
-  } else {
+    sendPetCommand({ type: 'appear' })
+    fade(win, 1)
+  } else if (!show && win.isVisible()) {
     endDrag()
     stopCursorFeed()
-    win.hide()
+    fade(win, 0, () => {
+      win.hide()
+      win.setOpacity(1)
+    })
   }
 }
 
@@ -286,10 +330,10 @@ export function createPetWindow(): BrowserWindow {
   win.setIgnoreMouseEvents(true, { forward: true })
 
   win.once('ready-to-show', () => {
-    if (isPetVisible()) win.showInactive()
+    if (isPetOnScreen()) win.showInactive()
   })
   win.webContents.on('did-finish-load', () => {
-    if (isPetVisible()) startCursorFeed(win)
+    if (isPetOnScreen()) startCursorFeed(win)
     sendPetCommand({ type: 'sound', enabled: soundOn() })
     applyAppearance()
     hooks?.onLoaded?.()
@@ -298,6 +342,15 @@ export function createPetWindow(): BrowserWindow {
     stopCursorFeed()
     endDrag()
     petWindow = null
+  })
+  // If the pet's page crashes or hangs, log it and bring the pet back.
+  win.webContents.on('render-process-gone', (_e, details) => {
+    log.error(`Pet renderer gone: ${details.reason} (exit ${details.exitCode})`)
+    if (details.reason !== 'clean-exit' && !win.isDestroyed()) setTimeout(() => !win.isDestroyed() && win.webContents.reload(), 1000)
+  })
+  win.on('unresponsive', () => log.warn('Pet window unresponsive'))
+  win.webContents.on('console-message', (e) => {
+    if (e.level === 'error') log.error(`Pet page: ${e.message} (${e.sourceId.split('/').pop()}:${e.lineNumber})`)
   })
 
   loadPage(win, 'pet')

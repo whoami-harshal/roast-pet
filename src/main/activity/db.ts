@@ -2,6 +2,7 @@ import { app } from 'electron'
 import Database from 'better-sqlite3'
 import { join } from 'node:path'
 import type { Category, DaySummary, UsageEntry } from '@shared/types'
+import { log } from '../log'
 
 /**
  * Local usage database (activity.db in the userData folder).
@@ -62,6 +63,7 @@ export function addUsage(entry: { name: string; kind: 'app' | 'site'; category: 
 
 /** Write collected time to disk. Called every minute, before reading, and on quit. */
 export function flush(): void {
+  if (db && prunedDay !== localDay()) deleteOldData()
   if (!db || pending.size === 0) return
   const upsert = db.prepare(`
     INSERT INTO usage (day, name, kind, category, seconds) VALUES (@day, @name, @kind, @category, @seconds)
@@ -72,7 +74,7 @@ export function flush(): void {
   try {
     db.transaction(() => rows.forEach((r) => upsert.run(r)))()
   } catch (err) {
-    console.error('Failed to save activity', err)
+    log.error('Failed to save activity', err)
   }
 }
 
@@ -107,8 +109,11 @@ export function getTodaySummary(): DaySummary {
   return getDaySummary(localDay())
 }
 
-/** Keep only the last 30 days. */
+let prunedDay = ''
+
+/** Keep only the last 30 days. Runs on start and then once a day (from flush). */
 function deleteOldData(): void {
+  prunedDay = localDay()
   const cutoff = new Date()
   cutoff.setDate(cutoff.getDate() - KEEP_DAYS)
   db?.prepare('DELETE FROM usage WHERE day < ?').run(localDay(cutoff))

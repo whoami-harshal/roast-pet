@@ -23,21 +23,26 @@ import { buildReport, copyReportImage, rememberLine, saveReportImage } from './r
 import { reminderLine, reminderReply } from './roast/reminder-lines'
 import { Roaster } from './roast/roaster'
 import { RulesEngine, TRIGGER_IDS, clockTime, type Trigger, type TriggerId } from './roast/rules'
+import { installCrashLogging, log, logFolder } from './log'
 import {
   createPetWindow,
   getPetWindow,
-  isPetVisible,
+  isPetOnScreen,
   petSay,
   registerPetIpc,
   sendPetCommand,
+  setPetSuppressed,
   setPetVisible
 } from './pet-window'
-import { cleanName, getSettings, inQuietHours, minutesOf, snoozedUntil } from './settings'
+import { cleanName, getSettings, inQuietHours, minutesOf, onDndSetting, snoozedUntil } from './settings'
 import { registerSettingsIpc } from './settings-ipc'
 import { loadState, updateState } from './store'
 import { createTray, refreshTray } from './tray'
 import { closeOnboardingWindow, openOnboardingWindow, openReportWindow, openSettingsWindow } from './windows'
 
+
+
+installCrashLogging()
 
 // The pet's speech blips play without the user having clicked first.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
@@ -98,12 +103,26 @@ function registerIpc(): void {
   ipcMain.handle(IPC.reportSave, (e, png: unknown) => saveReportImage(BrowserWindow.fromWebContents(e.sender), png))
   ipcMain.handle(IPC.reportCopy, (_e, png: unknown) => copyReportImage(png))
   ipcMain.on(IPC.onboardingFinish, (_e, result: unknown) => finishOnboarding(result))
+  ipcMain.on(IPC.showFolder, (_e, which: unknown) => {
+    if (which === 'data' || which === 'logs') void shell.openPath(which === 'logs' ? logFolder() : app.getPath('userData'))
+  })
 }
 
 let userAway = false
 
-/** The pet only interrupts when it's visible, not snoozed and not in quiet hours. */
-const mayInterrupt = (): boolean => isPetVisible() && !snoozedUntil() && !inQuietHours()
+/** The pet only interrupts when it's on screen (not hidden or in do-not-disturb), not snoozed and not in quiet hours. */
+const mayInterrupt = (): boolean => isPetOnScreen() && !snoozedUntil() && !inQuietHours()
+
+/** Do not disturb: a fullscreen game or video is running (and the setting is on). */
+function updateDnd(): void {
+  const dnd = tracker.isFullscreen && getSettings().dndFullscreen
+  setPetSuppressed(dnd)
+  // Coming back: say anything that waited, and deliver due reminders.
+  if (!dnd) {
+    setTimeout(flushAnnouncements, 4000)
+    setTimeout(() => reminders.check(), 6000)
+  }
+}
 
 export const tracker = new ActivityTracker()
 const rules = new RulesEngine()
@@ -249,7 +268,7 @@ const reminderVoice = new Map<string, Personality>()
 export const reminders = new Reminders({
   // One-time reminders were set for a specific time, so they come even in quiet hours.
   canDeliver: (r: Reminder) =>
-    isPetVisible() && !snoozedUntil() && !userAway && (r.repeat === 'once' || !inQuietHours()),
+    isPetOnScreen() && !snoozedUntil() && !userAway && (r.repeat === 'once' || !inQuietHours()),
   deliver: (r: Reminder) => {
     const personality = getSettings().mode === 'coach' ? 'wholesome' : roaster.personality()
     reminderVoice.set(r.id, personality)
@@ -310,6 +329,11 @@ function startTracking(): void {
     void prepareAi()
   })
   // Activity -> rules decide something happened -> roaster decides whether and what to say.
+  tracker.on('fullscreen', (on) => {
+    log.info(on ? 'Fullscreen app: do not disturb' : 'Fullscreen ended')
+    updateDnd()
+  })
+  onDndSetting(updateDnd)
   tracker.on('sample', (sample) => {
     rules.onSample(sample)
     progress.onSample(sample)
@@ -333,6 +357,7 @@ function startTracking(): void {
 }
 
 app.whenReady().then(() => {
+  log.info(`Roast Pet ${app.getVersion()} starting (${process.platform}, Electron ${process.versions.electron})`)
   // The pet lives on the desktop and in the tray (menu bar), not in the dock.
   if (process.platform === 'darwin') app.dock?.hide()
   // Dark menus and title bars to match the settings window.
@@ -369,6 +394,7 @@ app.whenReady().then(() => {
   })
 
 
+
   app.on('activate', () => {
     if (!getPetWindow() && loadState().onboarded) createPetWindow()
   })
@@ -376,6 +402,7 @@ app.whenReady().then(() => {
 
 // Save the last minute of activity before quitting.
 app.on('will-quit', () => {
+  log.info('Quitting')
   tracker.stop()
   reminders.stop()
   progress.stop()

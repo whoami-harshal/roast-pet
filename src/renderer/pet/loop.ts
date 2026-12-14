@@ -1,4 +1,4 @@
-import type { BlobPet } from './blob/blob-pet'
+﻿import type { BlobPet } from './blob/blob-pet'
 
 /**
  * Render loop that only works as hard as it needs to: 60 fps for physics (hops, drags, jiggles),
@@ -8,7 +8,10 @@ import type { BlobPet } from './blob/blob-pet'
  * Returns wake(): call it after any input so the next frame happens immediately.
  */
 export function startRenderLoop(canvas: HTMLCanvasElement, pet: BlobPet): () => void {
-  const ctx = canvas.getContext('2d')!
+  // Windows: drawing the small canvas on the CPU is cheaper per frame than sending it to the GPU
+  // (measured ~15% less CPU in total). macOS Retina screens have 4x the pixels: keep the GPU there.
+  const cpuCanvas = navigator.userAgent.includes('Windows')
+  const ctx = canvas.getContext('2d', { willReadFrequently: cpuCanvas })!
   let last = performance.now()
   let rafId = 0
   let timeoutId: ReturnType<typeof setTimeout> | null = null
@@ -61,6 +64,19 @@ export function startRenderLoop(canvas: HTMLCanvasElement, pet: BlobPet): () => 
   }
 
   window.addEventListener('resize', wake)
+  // Moved to a screen with a different scale (e.g. laptop 150% -> monitor 100%): resize the
+  // canvas backing store so the pet stays sharp. The query is re-armed for the new ratio each time.
+  const watchDpr = (): void => {
+    matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener(
+      'change',
+      () => {
+        wake()
+        watchDpr()
+      },
+      { once: true }
+    )
+  }
+  watchDpr()
   fitCanvas()
   schedule()
   return wake

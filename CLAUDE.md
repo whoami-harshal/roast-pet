@@ -20,6 +20,7 @@ src/
     pet-window.ts  transparent always-on-top pet window: click-through, dragging, placement, cursor feed
     windows.ts     shared window helpers + the settings window
     store.ts       small JSON state in userData (state.json: settings, reminders, pet position)
+    log.ts         log file (userData/logs/roast-pet.log, 1 MB rotation) + crash logging
     settings.ts    Settings read/validate/apply (sound, look, login item, AI), quiet hours, snooze
     settings-ipc.ts IPC handlers for the settings window (settings, AI, apps config, reminders, data)
     reminders.ts   reminder scheduler (once / every N min / daily), checks every 30 s
@@ -69,7 +70,7 @@ format.ts           durations and one-line summaries
 - Stored data is only day + app/site name + category + seconds. Never store window titles or URLs. Unknown websites are recorded as "Other websites".
 - Privacy blocklist (apps and title keywords like bank, incognito, password, WhatsApp) means the moment is not recorded at all. Matching is whole-word.
 - Away = no input for 180 s or screen locked: time stops counting and the pet gets sleepy. Video sites (`media: true`) keep counting while idle, up to 45 min.
-- Writes are batched in memory and flushed once a minute and on quit. Data older than 30 days is deleted on start.
+- Writes are batched in memory and flushed once a minute and on quit. Data older than 30 days is deleted on start and once a day after that.
 - Both native modules use Node-API prebuilds (no Electron rebuild needed). get-windows is ESM-only: load it with `await import('get-windows')`.
 - `getTodaySummary()` in db.ts, also over IPC as `window.roastPet.getTodaySummary()`.
 
@@ -139,12 +140,26 @@ blob/accessories.ts glasses, headphones, chai, crown
 interaction.ts  click-through, click (giggle), double click (spin), triple click (asks main for a "poked" line), drag + drop
 speech.ts       speech bubble: say(text, mood, { afterMood, reminderId }), typewriter, auto-fit, auto-hide, queue,
                 thinking dots, Done / Snooze buttons for reminders
-sound.ts        synthesized speech blips (Web Audio, no files); muted via the right-click "Sound" toggle
+sound.ts        synthesized speech blips and quiet effects (pop, boing, squish, tada, sad); Web Audio, no files
 behavior.ts     autonomous: glance around, hop-walk along the screen bottom, sleepy (and a taskbar nap) when user away
 loop.ts         adaptive render loop
 ```
 
-- Frame rate is adaptive (`BlobPet.frameRate()`): 60 fps for physics, 30 for eyes/blinks/fades, 10 (6 when sleepy) for breathing. Each frame of a transparent Electron window costs ~7 ms CPU across processes regardless of what's drawn, so fewer frames is what saves CPU. Don't add always-on 60 fps animation; avoid canvas `shadowBlur` (use gradients).
+- Frame rate is adaptive (`BlobPet.frameRate()`): 60 fps for physics, 30 for eyes/blinks/fades, and for calm breathing only 5 fps when the cursor is near the pet, 3 when it is far or the pet is sleepy. Each frame of a transparent Electron window costs ~15–20 ms CPU across processes (GPU + renderer) regardless of what's drawn, so fewer frames is what saves CPU. Don't add always-on animation; avoid canvas `shadowBlur` (use gradients).
+- Eyes follow the cursor in "saccades": `lookAt` ignores changes smaller than 0.03 (0.14 when the cursor is far), so a busy mouse elsewhere doesn't keep the pet drawing. Random glances happen every 4–9 s.
+- On Windows the canvas is CPU-rasterised (`willReadFrequently`), which measured cheaper than GPU canvas for this small window; macOS keeps the GPU.
+- The canvas backing store follows `devicePixelRatio` and is re-fitted when the window moves to a screen with a different scale.
+- Measured idle (Step 10, Windows, 4 cores): ~7% of one core ≈ 1.7% of total CPU, down from ~17% / 4.2%.
+
+## Polish (Step 10)
+
+- **Do not disturb:** the tracker flags a fullscreen foreground window (`isFullscreenWindow`: bounds cover a whole display; the desktop itself doesn't count; Windows bounds are converted from physical pixels). With `dndFullscreen` on (default), `setPetSuppressed(true)` fades the pet out and stops its cursor feed, and `mayInterrupt` is false, so roasts, eggs and reminders wait. Afterwards it pops back (`appear` command) and delivers what waited.
+- `isPetVisible()` = the user's tray choice; `isPetOnScreen()` = that and not suppressed. Use `isPetOnScreen()` for "may I talk now".
+- Showing and hiding the pet fades the window opacity (~180 ms).
+- **Logging:** use `log.info/warn/error` from `src/main/log.ts`, never `console.*` in main. Log only our own messages and errors: no window titles, app names the user used, roast text or names. Uncaught exceptions, unhandled rejections, crashed child processes and pet-page console errors are logged.
+- If the pet's renderer crashes, it is reloaded after 1 s.
+- Settings → General has "Do not disturb in fullscreen"; Privacy has "Open data folder" / "Open log folder" (`IPC.showFolder`).
+- `scales()` clamps the squash so spammed kicks can never produce negative sizes (that threw in `ctx.ellipse`).
 
 ## Rules
 

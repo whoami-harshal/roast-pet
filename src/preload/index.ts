@@ -40,7 +40,8 @@ const api: RoastPetApi = {
   openReport: () => ipcRenderer.send(IPC.reportOpen),
   saveReport: (png) => ipcRenderer.invoke(IPC.reportSave, png),
   copyReport: (png) => ipcRenderer.invoke(IPC.reportCopy, png),
-  finishOnboarding: (result) => ipcRenderer.send(IPC.onboardingFinish, result)
+  finishOnboarding: (result) => ipcRenderer.send(IPC.onboardingFinish, result),
+  showFolder: (which) => ipcRenderer.send(IPC.showFolder, which)
 }
 
 contextBridge.exposeInMainWorld('roastPet', api)

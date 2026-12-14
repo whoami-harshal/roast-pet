@@ -43,7 +43,8 @@ export const IPC = {
   reportOpen: 'report:open',
   reportSave: 'report:save',
   reportCopy: 'report:copy',
-  onboardingFinish: 'onboarding:finish'
+  onboardingFinish: 'onboarding:finish',
+  showFolder: 'app:show-folder'
 } as const
 
 /** Global cursor position, relative to the pet window's top-left corner (may be outside it). */
@@ -89,6 +90,8 @@ export type PetCommand =
   | { type: 'dizzy' }
   /** First appearance: drops in from above after hatching. */
   | { type: 'hatch' }
+  /** Shown again (tray or after do-not-disturb): a little pop. */
+  | { type: 'appear' }
 
 // ---------- Roasting ----------
 
@@ -135,6 +138,8 @@ export interface Settings {
   /** The daily Roast Report card, shown at reportTime ("HH:MM"). */
   reportEnabled: boolean
   reportTime: string
+  /** Do not disturb: hide and stay quiet while a fullscreen game or video is running. */
+  dndFullscreen: boolean
   ai: AiSettings
 }
 
@@ -149,7 +154,8 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'ai' | 'launchOnStartup'> = {
   petName: 'Blobby',
   userName: '',
   reportEnabled: true,
-  reportTime: '21:00'
+  reportTime: '21:00',
+  dndFullscreen: true
 }
 
 /** Settings plus read-only facts the settings window shows. */
@@ -412,4 +418,6 @@ export interface RoastPetApi {
   saveReport: (pngDataUrl: string) => Promise<boolean>
   copyReport: (pngDataUrl: string) => Promise<boolean>
   finishOnboarding: (result: OnboardingResult) => void
+  /** Open the data folder or the log folder in Explorer / Finder. */
+  showFolder: (which: 'data' | 'logs') => void
 }

@@ -25,7 +25,7 @@ export class Behavior {
     private readonly wake: () => void,
     private readonly isTalking: () => boolean = () => false
   ) {
-    setInterval(() => this.glanceAround(), 1800)
+    this.scheduleGlance()
     this.scheduleWalk()
   }
 
@@ -97,6 +97,13 @@ export class Behavior {
   /** Walk now (if possible). Used by the dev menu; normally walks happen on their own. */
   walkNow(): void {
     void this.tryWalk()
+  }
+
+  private scheduleGlance(): void {
+    setTimeout(() => {
+      this.glanceAround()
+      this.scheduleGlance()
+    }, rand(4000, 9000))
   }
 
   /** When the mouse has been still for a while, the pet glances at random spots. */
