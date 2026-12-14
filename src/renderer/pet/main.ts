@@ -42,6 +42,12 @@ window.roastPet.onCommand((command) => {
     case 'thinking':
       speech.setThinking(command.on)
       break
+    case 'appearance':
+      pet.setAppearance(command.scale, command.theme)
+      break
+    case 'reminder':
+      speech.say(command.text, command.mood, { reminderId: command.id })
+      break
   }
   wake()
 })

@@ -10,7 +10,12 @@ export interface RoastRequest {
   time: string
   /** Today's top apps/sites, e.g. ["YouTube 47 min", "VS Code 12 min"]. */
   today: string[]
+  /** Focus coach mode: practical, kind nudges instead of roasts. */
+  coach?: boolean
 }
+
+const COACH =
+  'a calm, encouraging focus coach: kind, practical nudges with one tiny concrete next step, a little playful, never preachy'
 
 const PERSONAS: Record<Personality, string> = {
   savage: 'a savage stand-up comedian: sharp, witty roasts with perfect comic timing',
@@ -36,10 +41,10 @@ const INTENSITY: Record<RoastIntensity, string> = {
 const NICE: TriggerId[] = ['welcome_back', 'productive_session']
 
 /** The system prompt: who the pet is and the hard rules. */
-export function systemPrompt(personality: Personality, settings: AiSettings): string {
+export function systemPrompt(personality: Personality, settings: AiSettings, coach = false): string {
   return [
     'You are Roast Pet, a tiny cute blob that lives on the user\'s desktop and reacts to how they spend their time.',
-    `Your personality: ${PERSONAS[personality]}.`,
+    `Your personality: ${coach ? COACH : PERSONAS[personality]}.`,
     LANGUAGES[settings.language],
     INTENSITY[settings.intensity],
     'Rules:',
@@ -76,7 +81,9 @@ export function userPrompt(req: RoastRequest): string {
     ? 'Hype them up and praise them (a tiny tease is fine).'
     : req.trigger === 'poked'
       ? 'React to the poke in character.'
-      : 'Roast them for it.'
+      : req.coach
+        ? 'Gently nudge them back to focus with one small next step.'
+        : 'Roast them for it.'
   return [
     `Situation: ${situation(req.trigger, req.vars)}`,
     req.today.length ? `Today so far: ${req.today.join(', ')}.` : '',

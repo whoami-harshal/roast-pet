@@ -47,6 +47,44 @@ canvas {
   animation: bubble-out 0.18s ease-in forwards;
 }
 
+/* Reminder bubbles: Done / Snooze buttons, laid out from the start, faded in once typed. */
+.bubble-actions {
+  display: none;
+  gap: 6px;
+  margin-top: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.bubble.has-actions .bubble-actions {
+  display: flex;
+}
+.bubble.actions-ready .bubble-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.bubble-actions button {
+  flex: 1;
+  font: 700 12px 'Segoe UI', system-ui, -apple-system, sans-serif;
+  padding: 5px 8px;
+  border-radius: 999px;
+  border: 2px solid var(--accent);
+  background: #fff;
+  color: var(--accent);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease;
+}
+.bubble-actions button[data-action='done'] {
+  background: var(--accent);
+  color: #fff;
+}
+.bubble-actions button:hover {
+  transform: translateY(-1px) scale(1.03);
+}
+.bubble-actions button:active {
+  transform: scale(0.96);
+}
+
 /* "Thinking" bubble: three bouncing dots while an AI line is being written. */
 .bubble-dots {
   display: none;

@@ -24,7 +24,19 @@ export const IPC = {
   petMoveTo: 'pet:move-to',
   petMoveEnd: 'pet:move-end',
   petPoked: 'pet:poked',
-  activityTodaySummary: 'activity:today-summary'
+  activityTodaySummary: 'activity:today-summary',
+  petReminderAction: 'pet:reminder-action',
+  settingsGet: 'settings:get',
+  settingsUpdate: 'settings:update',
+  settingsSetApiKey: 'settings:set-api-key',
+  aiOllamaStatus: 'ai:ollama-status',
+  aiTest: 'ai:test',
+  activityConfigGet: 'activity-config:get',
+  activityConfigSave: 'activity-config:save',
+  remindersGet: 'reminders:get',
+  remindersSave: 'reminders:save',
+  dataOverview: 'data:overview',
+  dataDeleteAll: 'data:delete-all'
 } as const
 
 /** Global cursor position, relative to the pet window's top-left corner (may be outside it). */
@@ -56,6 +68,10 @@ export type PetCommand =
   | { type: 'sound'; enabled: boolean }
   /** Show (or stop) the "thinking" animation while an AI line is being written. */
   | { type: 'thinking'; on: boolean }
+  /** Pet size multiplier and colour theme. */
+  | { type: 'appearance'; scale: number; theme: PetTheme }
+  /** A reminder bubble with "Done" and "Snooze" buttons. */
+  | { type: 'reminder'; id: string; text: string; mood?: Mood }
 
 // ---------- Roasting ----------
 
@@ -68,6 +84,97 @@ export const PERSONALITIES: { id: Personality; label: string }[] = [
   { id: 'gym_bro', label: 'Gym Bro' },
   { id: 'professor', label: 'Disappointed Professor' }
 ]
+
+// ---------- Settings ----------
+
+/** What the pet is for: roasting, reminders only, gentle focus coaching, or all of it. */
+export type PetMode = 'roast' | 'reminder' | 'coach' | 'mixed'
+export type PetSize = 'small' | 'medium' | 'large'
+export type PetTheme = 'sky' | 'mint' | 'grape' | 'peach' | 'bubblegum' | 'sunny'
+
+export const PET_SCALE: Record<PetSize, number> = { small: 0.8, medium: 1, large: 1.18 }
+
+/** No roasts (and no repeating reminders) between these local times, e.g. 23:00 to 08:00. */
+export interface QuietHours {
+  enabled: boolean
+  /** "HH:MM", 24h. */
+  from: string
+  to: string
+}
+
+export interface Settings {
+  mode: PetMode
+  personality: Personality | 'mix'
+  /** At most one roast per this many minutes. */
+  roastCooldownMinutes: number
+  soundOn: boolean
+  quietHours: QuietHours
+  petSize: PetSize
+  petTheme: PetTheme
+  launchOnStartup: boolean
+  ai: AiSettings
+}
+
+export const DEFAULT_SETTINGS: Omit<Settings, 'ai' | 'launchOnStartup'> = {
+  mode: 'mixed',
+  personality: 'mix',
+  roastCooldownMinutes: 15,
+  soundOn: true,
+  quietHours: { enabled: false, from: '23:00', to: '08:00' },
+  petSize: 'medium',
+  petTheme: 'sky'
+}
+
+/** Settings plus read-only facts the settings window shows. */
+export interface SettingsView extends Settings {
+  claudeKeySaved: boolean
+  /** false in development builds: launch on startup only applies to the installed app. */
+  launchOnStartupAvailable: boolean
+  version: string
+}
+
+/** A settings change. `ai` and `quietHours` may be partial. */
+export type SettingsPatch = Partial<Omit<Settings, 'ai' | 'quietHours'>> & {
+  ai?: Partial<AiSettings>
+  quietHours?: Partial<QuietHours>
+}
+
+export interface OllamaInfo {
+  running: boolean
+  models: string[]
+}
+
+// ---------- Reminders ----------
+
+export interface Reminder {
+  id: string
+  text: string
+  /** once: at a date and time. interval: every N minutes. daily: every day at a time. */
+  repeat: 'once' | 'interval' | 'daily'
+  /** once: timestamp (ms). */
+  at?: number
+  /** interval: minutes between reminders. */
+  everyMinutes?: number
+  /** daily: "HH:MM". */
+  time?: string
+  enabled: boolean
+  /** When it is due next (ms). Set by main. */
+  nextAt: number
+}
+
+// ---------- What the pet knows ----------
+
+export interface DataOverview {
+  /** Total tracked time per day, newest first (at most 30 days are kept). */
+  days: { day: string; totalSeconds: number }[]
+  today: DaySummary
+  /** Exactly what an AI would be sent right now (only used if AI roasts are on). */
+  aiPreview: string
+  aiProvider: AiProvider
+  /** Where the files live on this computer. */
+  folder: string
+  reminderCount: number
+}
 
 // ---------- AI roasts ----------
 
@@ -97,6 +204,38 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
 // ---------- Activity tracking ----------
 
 export type Category = 'productive' | 'distracting' | 'neutral'
+
+/**
+ * Which apps and sites count as productive or distracting, plus the privacy blocklist.
+ * Matching is case-insensitive and whole-word (see main/activity/classify.ts).
+ */
+export interface AppRule {
+  name: string
+  match: string[]
+  category: Category
+}
+
+export interface SiteRule {
+  name: string
+  match: string[]
+  category: Category
+  /** Video/streaming: keep counting even with no mouse/keyboard input (you're watching). */
+  media?: boolean
+}
+
+export interface ActivityConfig {
+  version: 1
+  apps: AppRule[]
+  sites: SiteRule[]
+  /** Apps whose window titles are read to work out which website is open. */
+  browsers: string[]
+  privacy: {
+    /** Never recorded at all, not even the name. */
+    blockedApps: string[]
+    /** If any of these words appear in a window title, that moment is not recorded. */
+    blockedKeywords: string[]
+  }
+}
 
 /** Time spent in one app or website on one day. Only names and durations are ever stored. */
 export interface UsageEntry {
@@ -143,4 +282,23 @@ export interface RoastPetApi {
   poked: () => void
   /** Today's screen time per app/site and category (local data only). */
   getTodaySummary: () => Promise<DaySummary>
+  /** Pet: the user tapped a button in a reminder bubble. */
+  reminderAction: (id: string, action: 'done' | 'snooze') => void
+
+  // Settings window
+  getSettings: () => Promise<SettingsView>
+  updateSettings: (patch: SettingsPatch) => Promise<SettingsView>
+  /** Save (or with '' remove) the cloud API key. It is encrypted on this device and never shown again. */
+  setClaudeKey: (key: string) => Promise<boolean>
+  getOllamaStatus: () => Promise<OllamaInfo>
+  /** Make the pet say one AI line now (to try the settings). */
+  testAi: () => Promise<{ text: string; source: 'ai' | 'library' }>
+  getActivityConfig: () => Promise<ActivityConfig>
+  saveActivityConfig: (config: ActivityConfig) => Promise<void>
+  getReminders: () => Promise<Reminder[]>
+  /** Replace the whole list; main fills in nextAt and returns it. */
+  saveReminders: (reminders: Reminder[]) => Promise<Reminder[]>
+  getDataOverview: () => Promise<DataOverview>
+  /** Erase all tracked activity (app/site times). */
+  deleteAllData: () => Promise<void>
 }

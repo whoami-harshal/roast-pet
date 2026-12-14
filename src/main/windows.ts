@@ -27,12 +27,14 @@ export function openSettingsWindow(): BrowserWindow {
     return settingsWindow
   }
   settingsWindow = new BrowserWindow({
-    width: 720,
-    height: 520,
+    width: 960,
+    height: 680,
+    minWidth: 820,
+    minHeight: 560,
     title: 'Roast Pet Settings',
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: '#14141c',
+    backgroundColor: '#0d0d14',
     webPreferences: secureWebPreferences
   })
   settingsWindow.once('ready-to-show', () => settingsWindow?.show())

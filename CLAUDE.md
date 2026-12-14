@@ -19,7 +19,12 @@ src/
     index.ts       entry point
     pet-window.ts  transparent always-on-top pet window: click-through, dragging, placement, cursor feed
     windows.ts     shared window helpers + the settings window
-    store.ts       small JSON state in userData (e.g. the pet's last position)
+    store.ts       small JSON state in userData (state.json: settings, reminders, pet position)
+    settings.ts    Settings read/validate/apply (sound, look, login item, AI), quiet hours, snooze
+    settings-ipc.ts IPC handlers for the settings window (settings, AI, apps config, reminders, data)
+    reminders.ts   reminder scheduler (once / every N min / daily), checks every 30 s
+    tray.ts        tray / menu bar: show/hide, snooze 1 hour, today's report, settings, quit
+    tray-icon.ts   the tray icon, drawn in code and PNG-encoded (template image on macOS)
   preload/     The only bridge between renderers and main (contextBridge -> window.roastPet)
   renderer/    Vite root; one folder per window (multi-page build)
     pet/         the pet overlay window (canvas pet, speech bubbles)
@@ -74,7 +79,10 @@ lines.ts     fillLine / pickLine (avoids recent repeats) / moodFor (face per tri
 
 - Flow: tracker 'sample'/'back' -> RulesEngine -> 'trigger' -> Roaster.react() -> petSay().
 - Rate limits: one roast per `roastCooldownMinutes` (default 15, in state.json), praise/welcome at most every 10 min, and 90 s minimum between any two reactions. Pokes only have a 4 s cooldown. `Roaster.pauseUntil()` is the hook for snooze/quiet hours.
-- Personalities: savage, wholesome, desi_mom, gym_bro, professor (`PERSONALITIES` in shared/types). Chosen from the pet's right-click menu for now.
+- Personalities: savage, wholesome, desi_mom, gym_bro, professor (`PERSONALITIES` in shared/types). Chosen in settings or the pet's right-click menu.
+- Modes (settings): roast, reminder (no unprompted comments), coach (wholesome lines + a coach persona for AI), mixed (default).
+- The Roaster stays quiet while the pet is hidden, snoozed or in quiet hours (`mayInterrupt`).
+- `reminder-lines.ts`: how each personality delivers a reminder, and replies to Done / Snooze.
 - Lines must stay funny, never hurtful: no jokes about looks, bodies, family, health or anything sensitive. Every trigger x personality needs at least 5 lines, and only placeholders that trigger provides.
 - Dev builds: right-click the pet > Test roast > (trigger) fires one immediately, ignoring cooldowns.
 
@@ -86,7 +94,7 @@ prompt.ts    system prompt (persona, language, intensity, safety rules), the sho
 ollama.ts    local Ollama at 127.0.0.1:11434 (fixed address): status/models, pickModel, warmUp, chat
 claude.ts    optional cloud provider via @anthropic-ai/sdk (beta messages, effort low, refusal fallbacks)
 settings.ts  AiSettings in state.json; the API key is encrypted with safeStorage (or ANTHROPIC_API_KEY in dev)
-menu.ts      "AI roasts" submenu on the pet's right-click menu (until the Step 8 settings window)
+menu.ts      "AI roasts" submenu on the pet's right-click menu (quick access)
 ```
 
 - Providers: 'ollama' (default), 'claude' (opt-in after a privacy dialog, needs the user's key), 'off'.
@@ -95,6 +103,13 @@ menu.ts      "AI roasts" submenu on the pet's right-click menu (until the Step 8
 - While a model writes, main sends `{ type: 'thinking' }`: the bubble shows bouncing dots and the pet looks up. The Roaster drops new triggers while busy.
 - The Ollama model is kept loaded for 20 min and warmed up 20 s after start and when the user comes back. If the chosen model isn't installed, the smallest installed one is used.
 
+## Settings window (src/renderer/settings)
+
+- Plain TypeScript DOM (`h()` helper, textContent only). Pages: General, Personality, Look, Reminders, Apps & sites, Privacy, AI roasts, What the pet knows.
+- Every change goes through `window.roastPet.updateSettings(patch)`; main validates it (`settings.ts`) and returns the new `SettingsView`.
+- Launch on startup only sets the OS login item in the installed app (`app.isPackaged`).
+- Reminders: one-time ones nag every 10 min until Done and still come in quiet hours; repeating ones skip quiet hours. Nothing is delivered while the pet is hidden, snoozed or the user is away (it waits).
+
 ## The pet (src/renderer/pet)
 
 ```
@@ -102,10 +117,11 @@ main.ts         wires everything up and handles PetCommands from main
 blob/blob-pet.ts  the BlobPet: moods (setMood/setBaseMood), physics, interactions, drawing
 blob/softbody.ts  spring-linked outline points = the jelly wobble
 blob/face.ts      eyes, lids, brows, mouth, blush
-blob/moods.ts     per-mood colours, face shapes, breathing, puff, shake
+blob/moods.ts     per-mood colours, face shapes, breathing, puff, shake; THEMES (resting colour)
 blob/particles.ts steam, zzz, sparkles, slime drops, "hehe"
 interaction.ts  click-through, click (giggle), double click (spin), triple click (asks main for a "poked" line), drag + drop
-speech.ts       speech bubble: say(text, mood, { afterMood }), typewriter, auto-fit, auto-hide, queue
+speech.ts       speech bubble: say(text, mood, { afterMood, reminderId }), typewriter, auto-fit, auto-hide, queue,
+                thinking dots, Done / Snooze buttons for reminders
 sound.ts        synthesized speech blips (Web Audio, no files); muted via the right-click "Sound" toggle
 behavior.ts     autonomous: glance around, hop-walk along the screen bottom, sleepy when user away
 loop.ts         adaptive render loop

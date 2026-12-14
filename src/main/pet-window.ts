@@ -1,5 +1,5 @@
 import { app, BrowserWindow, ipcMain, Menu, screen, type MenuItemConstructorOptions, type Rectangle } from 'electron'
-import { IPC, PERSONALITIES, PET_WINDOW, type Mood, type PetCommand, type PetPlacement } from '@shared/types'
+import { IPC, PERSONALITIES, PET_SCALE, PET_WINDOW, type Mood, type PetCommand, type PetPlacement } from '@shared/types'
 import { getTodaySummary } from './activity/db'
 import { describeDay } from './activity/format'
 import { loadState, updateState } from './store'
@@ -29,11 +29,34 @@ export function petSay(text: string, mood?: Mood, afterMood?: Mood): void {
   sendPetCommand({ type: 'say', text, mood, afterMood })
 }
 
-const soundOn = (): boolean => loadState().soundOn !== false
+export const soundOn = (): boolean => loadState().soundOn !== false
 
-function setSound(enabled: boolean): void {
+export function setSound(enabled: boolean): void {
   updateState({ soundOn: enabled })
   sendPetCommand({ type: 'sound', enabled })
+}
+
+/** Send the saved size and colour theme to the pet. */
+export function applyAppearance(): void {
+  const s = loadState()
+  sendPetCommand({ type: 'appearance', scale: PET_SCALE[s.petSize ?? 'medium'], theme: s.petTheme ?? 'sky' })
+}
+
+export const isPetVisible = (): boolean => !loadState().petHidden
+
+/** Show or hide the pet (tray menu). A hidden pet stops drawing and stops watching the cursor. */
+export function setPetVisible(visible: boolean): void {
+  updateState({ petHidden: !visible })
+  const win = getPetWindow()
+  if (!win) return
+  if (visible) {
+    win.showInactive()
+    startCursorFeed(win)
+  } else {
+    endDrag()
+    stopCursorFeed()
+    win.hide()
+  }
 }
 
 // ---------- Placement ----------
@@ -159,6 +182,8 @@ export interface PetHooks {
   fireTestTrigger: (id: string) => void
   /** Extra items for the right-click menu (e.g. AI roast options). */
   extraMenu?: () => MenuItemConstructorOptions[]
+  /** The user tapped Done or Snooze in a reminder bubble. */
+  onReminderAction?: (id: string, action: 'done' | 'snooze') => void
 }
 
 let hooks: PetHooks | null = null
@@ -230,10 +255,13 @@ export function createPetWindow(): BrowserWindow {
   // the pet, and the page turns clicks back on for as long as it stays there.
   win.setIgnoreMouseEvents(true, { forward: true })
 
-  win.once('ready-to-show', () => win.showInactive())
+  win.once('ready-to-show', () => {
+    if (isPetVisible()) win.showInactive()
+  })
   win.webContents.on('did-finish-load', () => {
-    startCursorFeed(win)
+    if (isPetVisible()) startCursorFeed(win)
     sendPetCommand({ type: 'sound', enabled: soundOn() })
+    applyAppearance()
   })
   win.on('closed', () => {
     stopCursorFeed()
@@ -267,6 +295,9 @@ function personalityMenu(): MenuItemConstructorOptions {
 export function registerPetIpc(petHooks: PetHooks): void {
   hooks = petHooks
   ipcMain.on(IPC.petPoked, () => hooks?.onPoked())
+  ipcMain.on(IPC.petReminderAction, (_e, id: unknown, action: unknown) => {
+    if (typeof id === 'string' && (action === 'done' || action === 'snooze')) hooks?.onReminderAction?.(id, action)
+  })
   ipcMain.on(IPC.petSetInteractive, (e, interactive: boolean) => {
     const win = BrowserWindow.fromWebContents(e.sender)
     if (!win || win !== getPetWindow()) return

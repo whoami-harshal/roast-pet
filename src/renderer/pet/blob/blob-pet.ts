@@ -1,7 +1,7 @@
-import type { Mood } from '@shared/types'
+import type { Mood, PetTheme } from '@shared/types'
 import { drawFace } from './face'
 import { approach, clamp, css, easeInOutCubic, lerp, lerpHsl, rand, Spring } from './math'
-import { DRAGGED_FACE, FACE_KEYS, MOODS, type FaceParams, type Palette } from './moods'
+import { DRAGGED_FACE, FACE_KEYS, MOODS, THEMES, type FaceParams, type Palette } from './moods'
 import { Particles } from './particles'
 import { SoftBody, smoothPath, type Point } from './softbody'
 
@@ -77,6 +77,7 @@ export class BlobPet {
   private steamSide = 1
   private talk = 0 // mouth flap while speaking, decays to 0
   private thinkingT = -1 // seconds spent thinking, -1 = not thinking
+  private sizeK = 1 // pet size setting; the whole pet is scaled around its feet
 
   // Interaction.
   private hovered = false
@@ -113,6 +114,20 @@ export class BlobPet {
     this.settled = false
   }
 
+  /** Size (1 = normal) and resting colour theme from the settings. */
+  setAppearance(scale: number, theme: PetTheme): void {
+    this.sizeK = clamp(scale, 0.5, 1.5)
+    MOODS.idle.palette = THEMES[theme] ?? THEMES.sky
+    this.settled = false
+  }
+
+  /** Window point -> unscaled pet space (inverse of the size transform in draw). */
+  private unscale(x: number, y: number): Point {
+    const cx = this.width / 2
+    const gy = this.groundY
+    return { x: cx + (x - cx) / this.sizeK, y: gy + (y - gy) / this.sizeK }
+  }
+
   /** Pondering while an AI line is written: the eyes look up and glance from side to side. */
   setThinking(on: boolean): void {
     if (on === this.thinkingT >= 0) return
@@ -136,7 +151,7 @@ export class BlobPet {
 
   /** Where the top of the pet's head is when resting, in window coordinates. */
   restingHeadY(): number {
-    return this.groundY - this.body.height * this.puff
+    return this.groundY - this.body.height * this.puff * this.sizeK
   }
 
   resize(width: number, height: number): void {
@@ -145,8 +160,9 @@ export class BlobPet {
   }
 
   /** Point the eyes at a spot (window coordinates; may be far outside the window). */
-  lookAt(x: number, y: number): void {
+  lookAt(wx: number, wy: number): void {
     if (this.walk || this.dizzyT > 0 || this.thinkingT >= 0) return
+    const { x, y } = this.unscale(wx, wy)
     const e = this.eyeCenter()
     const dx = x - e.x
     const dy = y - e.y
@@ -156,7 +172,8 @@ export class BlobPet {
     this.lookY.target = d < 1 ? 0 : (dy / d) * f
   }
 
-  hitTest(x: number, y: number): boolean {
+  hitTest(wx: number, wy: number): boolean {
+    const { x, y } = this.unscale(wx, wy)
     const s = this.scales()
     const lx = (x - this.width / 2) / s.x
     const ly = (y - (this.groundY - this.lift)) / s.y
@@ -172,7 +189,8 @@ export class BlobPet {
   }
 
   /** Single click: giggle and bounce. */
-  poke(x: number, y: number): void {
+  poke(wx: number, wy: number): void {
+    const { x, y } = this.unscale(wx, wy)
     this.giggleT = 0.9
     this.hop(260)
     this.body.pushRadial(-70, this.toBody(x, y), 0.5)
@@ -189,7 +207,8 @@ export class BlobPet {
   }
 
   /** Mouse button pressed on the pet (may become a click or a drag). */
-  press(x: number, y: number): void {
+  press(wx: number, wy: number): void {
+    const { x, y } = this.unscale(wx, wy)
     this.cancelWalk()
     this.held = true
     const p = this.toBody(x, y)
@@ -586,6 +605,18 @@ export class BlobPet {
 
   draw(ctx: CanvasRenderingContext2D): void {
     ctx.clearRect(0, 0, this.width, this.height)
+    ctx.save()
+    if (this.sizeK !== 1) {
+      // Pet size setting: scale everything around the point between its feet.
+      ctx.translate(this.width / 2, this.groundY)
+      ctx.scale(this.sizeK, this.sizeK)
+      ctx.translate(-this.width / 2, -this.groundY)
+    }
+    this.drawScene(ctx)
+    ctx.restore()
+  }
+
+  private drawScene(ctx: CanvasRenderingContext2D): void {
     const s = this.scales()
     const shakeX = this.shake > 0.01 ? Math.sin(this.time * 40) * this.shake + Math.sin(this.time * 23) * this.shake * 0.4 : 0
     const ax = this.width / 2 + shakeX

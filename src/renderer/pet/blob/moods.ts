@@ -1,4 +1,4 @@
-import type { Mood } from '@shared/types'
+import type { Mood, PetTheme } from '@shared/types'
 import type { Hsl } from './math'
 
 export interface Palette {
@@ -113,3 +113,13 @@ export const DRAGGED_FACE: Partial<FaceParams> = {
 }
 
 export const FACE_KEYS = Object.keys(MOODS.idle.face) as (keyof FaceParams)[]
+
+/** Resting colours for each theme. Only the idle look changes: moods keep their own colours. */
+export const THEMES: Record<PetTheme, Palette> = {
+  sky: { light: c(200, 100, 88), mid: c(208, 95, 66), dark: c(222, 78, 44), glow: c(205, 100, 66) },
+  mint: { light: c(150, 85, 86), mid: c(160, 68, 58), dark: c(172, 75, 30), glow: c(158, 80, 60) },
+  grape: { light: c(270, 100, 91), mid: c(272, 78, 73), dark: c(266, 52, 44), glow: c(272, 90, 72) },
+  peach: { light: c(28, 100, 88), mid: c(20, 95, 72), dark: c(10, 68, 46), glow: c(22, 100, 70) },
+  bubblegum: { light: c(330, 100, 91), mid: c(332, 88, 75), dark: c(336, 58, 46), glow: c(330, 100, 75) },
+  sunny: { light: c(50, 100, 86), mid: c(44, 100, 62), dark: c(30, 85, 40), glow: c(46, 100, 62) }
+}

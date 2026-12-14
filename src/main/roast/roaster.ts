@@ -1,4 +1,4 @@
-import { PERSONALITIES, type Mood, type Personality } from '@shared/types'
+import { PERSONALITIES, type Mood, type Personality, type PetMode } from '@shared/types'
 import { loadState } from '../store'
 import { fillLine, moodFor, pickLine, type LineLibrary } from './lines'
 import library from './lines.json'
@@ -33,8 +33,13 @@ export interface RoasterDeps {
     vars: TriggerVars,
     personality: Personality,
     time: string,
-    thinking: (on: boolean) => void
+    thinking: (on: boolean) => void,
+    coach: boolean
   ) => Promise<string | null>
+  /** The pet's mode from settings (default 'mixed'). */
+  mode?: () => PetMode
+  /** Extra reasons to stay quiet: quiet hours, pet hidden, snoozed. */
+  mayInterrupt?: () => boolean
 }
 
 /**
@@ -71,7 +76,9 @@ export class Roaster {
     if (this.busy) return false
     if (!force && !this.allowed(trigger.id, now)) return false
 
-    const personality = this.personality()
+    const coach = this.mode() === 'coach'
+    // Focus coach: kind nudges instead of roasts (wholesome lines, a coach persona for AI).
+    const personality = coach ? 'wholesome' : this.personality()
     // Count the reaction now, so triggers arriving while the AI writes don't pile up.
     if (trigger.id === 'poked') this.lastPokeAt = now
     else {
@@ -80,15 +87,33 @@ export class Roaster {
       else this.lastRoastAt = now
     }
     this.busy = true
-    void this.speak(trigger, personality, now).finally(() => (this.busy = false))
+    void this.speak(trigger, personality, now, coach).finally(() => (this.busy = false))
     return true
   }
 
-  private async speak(trigger: Trigger, personality: Personality, at: number): Promise<void> {
+  /** Say a line for a trigger right now, ignoring cooldowns and mode (settings "Try it" button). */
+  async test(trigger: Trigger): Promise<Reaction | null> {
+    if (this.busy) return null
+    this.busy = true
+    try {
+      const coach = this.mode() === 'coach'
+      return await this.speak(trigger, coach ? 'wholesome' : this.personality(), Date.now(), coach)
+    } finally {
+      this.busy = false
+    }
+  }
+
+  /** Forget today's reactions (with "delete all data"). */
+  clearHistory(): void {
+    this.history.length = 0
+  }
+
+  private async speak(trigger: Trigger, personality: Personality, at: number, coach: boolean): Promise<Reaction | null> {
     let text: string | null = null
     let source: Reaction['source'] = 'ai'
     try {
-      text = (await this.deps.generate?.(trigger.id, trigger.vars, personality, clockTime(at), this.deps.thinking)) ?? null
+      text = (await this.deps.generate?.(trigger.id, trigger.vars, personality, clockTime(at), this.deps.thinking, coach)) ??
+        null
     } catch {
       text = null // never let an AI problem cost the user their roast
     }
@@ -96,10 +121,12 @@ export class Roaster {
       source = 'library'
       text = this.libraryLine(trigger, personality)
     }
-    if (!text) return
+    if (!text) return null
     const { mood, afterMood } = moodFor(trigger.id, personality)
     this.deps.say(text, mood, afterMood)
-    this.remember({ at, trigger: trigger.id, personality, text, source })
+    const reaction: Reaction = { at, trigger: trigger.id, personality, text, source }
+    this.remember(reaction)
+    return reaction
   }
 
   private libraryLine(trigger: Trigger, personality: Personality): string | null {
@@ -113,16 +140,26 @@ export class Roaster {
   private allowed(id: TriggerId, now: number): boolean {
     if (id === 'poked') return now - this.lastPokeAt >= POKE_COOLDOWN_MS
     if (now < this.pausedUntil) return false
+    if (this.deps.mayInterrupt && !this.deps.mayInterrupt()) return false
+    // Reminder buddy: no unprompted comments at all, only reminders (and replies to pokes).
+    if (this.mode() === 'reminder') return false
     if (now - this.lastAnyAt < MIN_GAP_MS) return false
     if (NICE.includes(id)) return now - this.lastNiceAt >= NICE_COOLDOWN_MIN * 60_000
     const cooldown = loadState().roastCooldownMinutes ?? DEFAULT_ROAST_COOLDOWN_MIN
     return now - this.lastRoastAt >= cooldown * 60_000
   }
 
-  private personality(): Personality {
+  private mode(): PetMode {
+    return this.deps.mode?.() ?? 'mixed'
+  }
+
+  /** The personality to use now. With 'mix' it's random; gentle intensity leaves out the savage one. */
+  personality(): Personality {
     const chosen = loadState().personality ?? 'mix'
     if (chosen !== 'mix') return chosen
-    return PERSONALITIES[Math.floor(Math.random() * PERSONALITIES.length)].id
+    const gentle = (loadState().ai?.intensity ?? 'medium') === 'mild'
+    const pool = PERSONALITIES.filter((p) => !(gentle && p.id === 'savage'))
+    return pool[Math.floor(Math.random() * pool.length)].id
   }
 
   private remember(reaction: Reaction): void {

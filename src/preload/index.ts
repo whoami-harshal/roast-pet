@@ -21,7 +21,19 @@ const api: RoastPetApi = {
   moveTo: (x, y) => ipcRenderer.send(IPC.petMoveTo, x, y),
   moveEnd: () => ipcRenderer.send(IPC.petMoveEnd),
   poked: () => ipcRenderer.send(IPC.petPoked),
-  getTodaySummary: () => ipcRenderer.invoke(IPC.activityTodaySummary)
+  getTodaySummary: () => ipcRenderer.invoke(IPC.activityTodaySummary),
+  reminderAction: (id, action) => ipcRenderer.send(IPC.petReminderAction, id, action),
+  getSettings: () => ipcRenderer.invoke(IPC.settingsGet),
+  updateSettings: (patch) => ipcRenderer.invoke(IPC.settingsUpdate, patch),
+  setClaudeKey: (key) => ipcRenderer.invoke(IPC.settingsSetApiKey, key),
+  getOllamaStatus: () => ipcRenderer.invoke(IPC.aiOllamaStatus),
+  testAi: () => ipcRenderer.invoke(IPC.aiTest),
+  getActivityConfig: () => ipcRenderer.invoke(IPC.activityConfigGet),
+  saveActivityConfig: (config) => ipcRenderer.invoke(IPC.activityConfigSave, config),
+  getReminders: () => ipcRenderer.invoke(IPC.remindersGet),
+  saveReminders: (reminders) => ipcRenderer.invoke(IPC.remindersSave, reminders),
+  getDataOverview: () => ipcRenderer.invoke(IPC.dataOverview),
+  deleteAllData: () => ipcRenderer.invoke(IPC.dataDeleteAll)
 }
 
 contextBridge.exposeInMainWorld('roastPet', api)

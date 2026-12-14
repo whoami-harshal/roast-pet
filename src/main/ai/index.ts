@@ -20,13 +20,14 @@ export async function generateAiLine(
   vars: TriggerVars,
   personality: Personality,
   time: string,
-  thinking: (on: boolean) => void
+  thinking: (on: boolean) => void,
+  coach = false
 ): Promise<string | null> {
   const settings = getAiSettings()
   if (settings.provider === 'off') return null
 
-  const req: RoastRequest = { trigger, vars, personality, time, today: topToday(getTodaySummary()) }
-  const system = systemPrompt(personality, settings)
+  const req: RoastRequest = { trigger, vars, personality, time, today: topToday(getTodaySummary()), coach }
+  const system = systemPrompt(personality, settings, coach)
   const user = userPrompt(req)
   const signal = AbortSignal.timeout(AI_TIMEOUT_MS)
 

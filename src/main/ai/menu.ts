@@ -1,5 +1,6 @@
 import { dialog, type MenuItemConstructorOptions } from 'electron'
 import type { AiProvider, RoastIntensity, RoastLanguage } from '@shared/types'
+import { openSettingsWindow } from '../windows'
 import { prepareAi } from '.'
 import { checkOllama, ollamaStatus } from './ollama'
 import { getAiSettings, getClaudeApiKey, updateAiSettings } from './settings'
@@ -10,14 +11,8 @@ const RECOMMENDED_MODELS = ['llama3.2:3b', 'qwen2.5:3b', 'gemma3:4b']
 /** Ask before anything leaves the device. */
 async function enableCloud(): Promise<void> {
   if (!getClaudeApiKey()) {
-    await dialog.showMessageBox({
-      type: 'info',
-      message: 'Claude needs your API key',
-      detail:
-        'Cloud roasts use your own Anthropic API key. You can paste it in Settings (coming soon). ' +
-        'Until then the pet keeps using local AI or its pre-written lines.',
-      buttons: ['OK']
-    })
+    // The key is pasted in the settings window (AI roasts page).
+    openSettingsWindow()
     return
   }
   const { response } = await dialog.showMessageBox({
@@ -46,7 +41,7 @@ function radio<T extends string>(items: [T, string][], current: T, set: (v: T) =
   return items.map(([value, label]) => ({ label, type: 'radio', checked: current === value, click: () => set(value) }))
 }
 
-/** "AI roasts" submenu for the pet's right-click menu (until the settings window exists). */
+/** "AI roasts" submenu for the pet's right-click menu (quick access; the settings window has it all). */
 export function aiMenu(): MenuItemConstructorOptions {
   const s = getAiSettings()
   const status = ollamaStatus()

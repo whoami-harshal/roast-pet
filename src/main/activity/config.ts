@@ -1,7 +1,9 @@
 import { app } from 'electron'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Category } from '@shared/types'
+import type { ActivityConfig, AppRule, Category, SiteRule } from '@shared/types'
+
+export type { ActivityConfig, AppRule, SiteRule }
 
 /**
  * Which apps and sites count as productive or distracting, plus the privacy blocklist.
@@ -12,34 +14,6 @@ import type { Category } from '@shared/types'
  * name, or equals its executable name (e.g. "code" for Code.exe). A site rule matches if any
  * `match` string appears in the browser tab's title (or the page's host, where available).
  */
-export interface AppRule {
-  name: string
-  match: string[]
-  category: Category
-}
-
-export interface SiteRule {
-  name: string
-  match: string[]
-  category: Category
-  /** Video/streaming: keep counting even with no mouse/keyboard input (you're watching). */
-  media?: boolean
-}
-
-export interface ActivityConfig {
-  version: 1
-  apps: AppRule[]
-  sites: SiteRule[]
-  /** Apps whose window titles are read to work out which website is open. */
-  browsers: string[]
-  privacy: {
-    /** Never recorded at all, not even the name. */
-    blockedApps: string[]
-    /** If any of these words appear in a window title, that moment is not recorded. */
-    blockedKeywords: string[]
-  }
-}
-
 const P: Category = 'productive'
 const D: Category = 'distracting'
 const N: Category = 'neutral'

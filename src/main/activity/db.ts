@@ -93,6 +93,16 @@ export function getDaySummary(day = localDay()): DaySummary {
   return { day, totalSeconds, byCategory, entries: rows }
 }
 
+/** Total tracked seconds per day, newest first. */
+export function getDayTotals(): { day: string; totalSeconds: number }[] {
+  const database = open()
+  flush()
+  const rows = database
+    .prepare('SELECT day, SUM(seconds) AS totalSeconds FROM usage GROUP BY day ORDER BY day DESC')
+    .all() as { day: string; totalSeconds: number }[]
+  return rows.map((r) => ({ day: r.day, totalSeconds: Math.round(r.totalSeconds) }))
+}
+
 export function getTodaySummary(): DaySummary {
   return getDaySummary(localDay())
 }

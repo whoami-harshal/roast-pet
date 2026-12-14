@@ -12,7 +12,12 @@ interface Line {
   text: string
   mood?: Mood
   afterMood?: Mood
+  /** A reminder: the bubble shows Done / Snooze and waits for an answer. */
+  reminderId?: string
 }
+
+/** How long a reminder bubble waits for Done / Snooze before it closes (it comes back later). */
+const REMINDER_WAIT_MS = 90_000
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 const isLetter = (s: string): boolean => /[\p{L}\p{N}]/u.test(s)
@@ -56,15 +61,23 @@ export class Speech {
     this.bubble = document.getElementById('bubble')!
     this.typed = this.bubble.querySelector('.typed')!
     this.untyped = this.bubble.querySelector('.untyped')!
-    this.bubble.addEventListener('click', () => this.dismiss())
+    this.bubble.addEventListener('click', (e) => {
+      const button = (e.target as HTMLElement).closest('button[data-action]')
+      const id = this.current?.reminderId
+      if (button && id) {
+        e.stopPropagation()
+        window.roastPet.reminderAction(id, button.getAttribute('data-action') === 'done' ? 'done' : 'snooze')
+      }
+      this.dismiss()
+    })
   }
 
   /** Say something. mood shows while talking; afterMood shows briefly once the line is out. */
-  say(text: string, mood?: Mood, options: { afterMood?: Mood } = {}): void {
+  say(text: string, mood?: Mood, options: { afterMood?: Mood; reminderId?: string } = {}): void {
     const clean = text.replace(/\s+/g, ' ').trim()
     if (!clean) return
     if (this.queue.length >= MAX_QUEUE) this.queue.shift()
-    this.queue.push({ text: clean, mood, afterMood: options.afterMood })
+    this.queue.push({ text: clean, mood, afterMood: options.afterMood, reminderId: options.reminderId })
     if (!this.current) this.next()
   }
 
@@ -142,7 +155,8 @@ export class Speech {
     this.current = line
     if (this.thinkingHide) clearTimeout(this.thinkingHide)
     this.thinkingHide = null
-    this.bubble.classList.remove('thinking')
+    this.bubble.classList.remove('thinking', 'actions-ready')
+    this.bubble.classList.toggle('has-actions', line.reminderId !== undefined)
     const graphemes = Array.from(segmenter.segment(line.text), (s) => s.segment)
 
     // Hold the talking mood for the whole time the bubble is up.
@@ -179,8 +193,9 @@ export class Speech {
   private finishedTyping(line: Line): void {
     this.typing = false
     if (line.afterMood) this.pet.setMood(line.afterMood, 2200)
+    if (line.reminderId) this.bubble.classList.add('actions-ready')
     this.wake()
-    const hideAt = performance.now() + readingTimeMs(line.text)
+    const hideAt = performance.now() + (line.reminderId ? REMINDER_WAIT_MS : readingTimeMs(line.text))
     const check = (): void => {
       // Don't vanish while the user is reading it with the cursor on it.
       if (this.hovered || performance.now() < hideAt) this.timer = setTimeout(check, 500)

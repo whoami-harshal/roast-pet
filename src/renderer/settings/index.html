@@ -10,10 +10,22 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <main>
-      <h1>Settings</h1>
-      <p>Coming in Step 8. Everything here stays on your device.</p>
-    </main>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="mini-blob" aria-hidden="true"><i></i><i></i></div>
+          <div>
+            <div class="brand-name">Roast Pet</div>
+            <div class="brand-sub">Settings</div>
+          </div>
+        </div>
+        <nav id="nav" aria-label="Settings pages"></nav>
+        <div class="sidebar-foot" id="version"></div>
+      </aside>
+      <main id="page" class="page" tabindex="-1"></main>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="modal-root"></div>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
