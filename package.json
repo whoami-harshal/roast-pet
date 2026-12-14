@@ -13,10 +13,11 @@
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "icon": "vite build --config scripts/icon/vite.config.ts && electron scripts/make-icon.cjs",
-    "dist:win": "npm run build && electron-builder --win --publish never",
-    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:win": "npm run build && electron-builder --win --publish never && npm run check:package",
+    "dist:mac": "npm run build && electron-builder --mac --publish never && npm run check:package",
     "release:win": "npm run build && electron-builder --win --publish always",
-    "release:mac": "npm run build && electron-builder --mac --publish always"
+    "release:mac": "npm run build && electron-builder --mac --publish always",
+    "check:package": "node scripts/check-package.cjs"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

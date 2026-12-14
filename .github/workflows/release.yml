@@ -2,7 +2,8 @@
 # GitHub Release whenever a version tag (v0.1.1, …) is pushed. See README → Building the Mac version.
 #
 # 1. create-release: one draft release for the tag (if both builds created it, there would be two).
-# 2. build: Windows and macOS upload their files into that draft (releaseType: draft).
+# 2. build: Windows and macOS upload their files into that draft (releaseType: draft), then
+#    scripts/check-package.cjs checks the packaged app has its native parts.
 # 3. publish: once both are done, the draft becomes the latest release. Installed apps only see
 #    published releases, so they never find a half-uploaded one.
 name: Release
@@ -57,6 +58,11 @@ jobs:
       - run: npx electron-builder ${{ matrix.target }} --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The build passes even if a native part is missing (then the pet records no activity).
+      # If this fails, the publish job doesn't run and the release stays a draft.
+      - name: Check the packaged app
+        run: node scripts/check-package.cjs
 
   publish:
     needs: build
