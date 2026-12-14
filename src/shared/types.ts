@@ -140,6 +140,8 @@ export interface Settings {
   reportTime: string
   /** Do not disturb: hide and stay quiet while a fullscreen game or video is running. */
   dndFullscreen: boolean
+  /** Ask GitHub every few hours whether a new version exists (installed app only). */
+  autoUpdate: boolean
   ai: AiSettings
 }
 
@@ -155,7 +157,8 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'ai' | 'launchOnStartup'> = {
   userName: '',
   reportEnabled: true,
   reportTime: '21:00',
-  dndFullscreen: true
+  dndFullscreen: true,
+  autoUpdate: true
 }
 
 /** Settings plus read-only facts the settings window shows. */
@@ -163,6 +166,8 @@ export interface SettingsView extends Settings {
   claudeKeySaved: boolean
   /** false in development builds: launch on startup only applies to the installed app. */
   launchOnStartupAvailable: boolean
+  /** Update checks only work in the installed app. */
+  updatesAvailable: boolean
   version: string
 }
 

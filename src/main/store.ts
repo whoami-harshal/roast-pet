@@ -59,6 +59,7 @@ export interface AppState {
   reportEnabled?: boolean
   reportTime?: string
   dndFullscreen?: boolean
+  autoUpdate?: boolean
   /** Day (YYYY-MM-DD) the report was last shown automatically. */
   lastReportDay?: string
   progress?: ProgressState

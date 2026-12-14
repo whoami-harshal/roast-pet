@@ -187,7 +187,7 @@ function privacyScreen(): HTMLElement {
     ['👀', 'I notice which app or website you are in, and for how long.', 'That is how I know when to roast you.'],
     ['🙈', 'I never store window titles, web addresses, what you type or screenshots.', 'Just names like "YouTube, 40 min".'],
     ['🔒', 'Banking, passwords, private windows and chats are ignored completely.', 'You can add more in Settings → Privacy.'],
-    ['💻', 'Everything stays on this computer.', 'AI roasts run locally. Cloud AI is off unless you turn it on.'],
+    ['💻', 'Everything stays on this computer.', 'AI roasts run locally. Cloud AI is off unless you turn it on. Update checks only ask GitHub for the newest version.'],
     ['🗑️', 'See everything I know, or delete it all, any time.', 'Settings → What the pet knows.']
   ]
   const go = h('button', {

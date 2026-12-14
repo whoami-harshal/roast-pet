@@ -1,0 +1,91 @@
+# Packaging (Step 11). Build with `npm run dist:win` (on Windows) or `npm run dist:mac` (on a Mac).
+appId: com.roastpet.app
+productName: Roast Pet
+copyright: Copyright © 2026 Roast Pet
+
+directories:
+  buildResources: resources
+  output: release/${version}
+
+files:
+  - out/**/*
+  - '!out/icon/**' # the icon generator page is not part of the app
+  - package.json
+  # Build-time leftovers of the native modules (C sources, build files, the compiler wrapper).
+  # better-sqlite3 loads prebuilds/<platform>-<arch>.node; per-platform lists below drop the others.
+  - '!node_modules/better-sqlite3/{deps,src,build,docs}{,/**}'
+  - '!node_modules/better-sqlite3/{binding.gyp,prebuilds/linux*}'
+  - '!node_modules/get-windows/{Sources,binding.gyp,build/Release/obj}{,/**}'
+  - '!node_modules/node-gyp{,/**}' # get-windows lists it as a dependency; only needed to compile
+  - '!**/*.{md,markdown,ts,map}' # docs, type declarations, source maps
+
+# Native parts must live outside the asar archive to be loaded / executed.
+asarUnpack:
+  - '**/*.node'
+  - node_modules/get-windows/main
+
+# Both native modules ship ready-made binaries for every platform and CPU (better-sqlite3 prebuilds,
+# get-windows' universal macOS helper), so nothing has to be compiled while packaging.
+npmRebuild: false
+
+# The app's text is English only: skip Chromium's other ~50 MB of translations.
+electronLanguages: [en-US, en]
+
+win:
+  icon: resources/icon.ico
+  files:
+    - '!node_modules/better-sqlite3/prebuilds/darwin*'
+    - '!node_modules/get-windows/main'
+    - '!node_modules/get-windows/lib/binding/*darwin*{,/**}'
+  target:
+    - target: nsis
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  perMachine: false # per-user install: no admin prompt
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Roast Pet
+  uninstallDisplayName: Roast Pet
+  deleteAppDataOnUninstall: false # keep the pet's level, streak and settings on uninstall/upgrade
+  artifactName: Roast-Pet-Setup-${version}.${ext}
+
+mac:
+  icon: resources/icon.icns
+  files:
+    - '!node_modules/better-sqlite3/prebuilds/win32*'
+    - '!node_modules/get-windows/build/**'
+    - '!node_modules/get-windows/lib/binding/*win32*{,/**}'
+  category: public.app-category.entertainment
+  minimumSystemVersion: '12.0'
+  # Unsigned builds: ad-hoc signing so the app runs on Apple Silicon. With a paid Apple Developer
+  # account, remove `identity` and set CSC_LINK / CSC_KEY_PASSWORD plus notarization instead.
+  identity: '-'
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  target:
+    # dmg to install; zip is what the auto-updater downloads.
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  artifactName: Roast-Pet-${version}-${arch}.${ext}
+  extendInfo:
+    # Shown by macOS when Roast Pet first reads the active window / browser tab.
+    NSScreenCaptureUsageDescription: Roast Pet reads the name of the app and browser tab you are using, so it can tell YouTube from GitHub. Nothing is recorded and everything stays on your Mac.
+    NSAppleEventsUsageDescription: Roast Pet asks your browser which website is open, so it can tell YouTube from GitHub. Only the site name is kept, and only on your Mac.
+    NSAccessibilityUsageDescription: Roast Pet uses Accessibility to see which app is in front. It never reads what you type and nothing leaves your Mac.
+
+dmg:
+  artifactName: Roast-Pet-${version}-${arch}.${ext}
+  title: Roast Pet ${version}
+
+# Auto-update from GitHub Releases (electron-updater reads app-update.yml generated from this).
+# Change owner/repo if your GitHub repository has a different name.
+publish:
+  provider: github
+  owner: whoami-harshal
+  repo: roast-pet
+  releaseType: release

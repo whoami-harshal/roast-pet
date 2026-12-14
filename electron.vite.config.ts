@@ -5,7 +5,10 @@ const shared = { '@shared': resolve(__dirname, 'src/shared') }
 
 export default defineConfig({
   main: {
-    resolve: { alias: shared }
+    resolve: { alias: shared },
+    // Bundle the Claude SDK into main (only the code we use, ~1% of the package) instead of
+    // shipping all of node_modules/@anthropic-ai. Native and updater packages stay external.
+    build: { externalizeDeps: { exclude: ['@anthropic-ai/sdk'] } }
   },
   preload: {
     resolve: { alias: shared }

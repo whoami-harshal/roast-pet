@@ -1,0 +1,42 @@
+# Builds the Windows installer and the macOS dmgs on GitHub's machines and publishes them to a
+# GitHub Release whenever a version tag (v0.1.1, …) is pushed. See README → Building the Mac version.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch: # run by hand from the Actions tab (builds and uploads for package.json's version)
+
+permissions:
+  contents: write # create the release and upload the files
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+          - os: macos-latest # Apple Silicon runner; also builds the Intel dmg
+            target: --mac
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Install scripts must run: get-windows compiles its Windows helper here (the runners have
+      # the C++ build tools). better-sqlite3 ships prebuilt binaries for every platform.
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm run build
+
+      - run: npx electron-builder ${{ matrix.target }} --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

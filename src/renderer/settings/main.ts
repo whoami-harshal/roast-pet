@@ -305,6 +305,13 @@ function generalPage(): HTMLElement {
         toggle(view.launchOnStartup, (launchOnStartup) => void patch({ launchOnStartup }), 'Start with my computer', !view.launchOnStartupAvailable)
       ),
       row(
+        'Check for updates',
+        view.updatesAvailable
+          ? `Asks GitHub every few hours if there's a newer version. Nothing about you is sent. You have v${view.version}.`
+          : 'Works in the installed app (not in this development build).',
+        toggle(view.autoUpdate, (autoUpdate) => void patch({ autoUpdate }), 'Check for updates', !view.updatesAvailable)
+      ),
+      row(
         'Quiet hours',
         'No roasts or repeating reminders. One-time reminders still come.',
         from,

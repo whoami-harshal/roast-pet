@@ -3,6 +3,7 @@ import { clockTime } from './roast/rules'
 import { snoozedUntil } from './settings'
 import { isPetVisible } from './pet-window'
 import { trayIcon } from './tray-icon'
+import { updateMenuLabel, updatesAvailable, updateState } from './updater'
 
 export interface TrayActions {
   setVisible: (visible: boolean) => void
@@ -10,6 +11,8 @@ export interface TrayActions {
   resume: () => void
   todayReport: () => void
   openSettings: () => void
+  /** Check for updates, or install / download one that is ready. */
+  update: () => void
 }
 
 let tray: Tray | null = null
@@ -42,6 +45,15 @@ export function refreshTray(): void {
         : { label: 'Snooze 1 hour', click: () => a.snooze(60) },
       { label: "Today's report", click: () => a.todayReport() },
       { label: 'Settings…', click: () => a.openSettings() },
+      ...(updatesAvailable()
+        ? [
+            {
+              label: updateMenuLabel(),
+              enabled: !['checking', 'downloading'].includes(updateState().kind),
+              click: () => a.update()
+            }
+          ]
+        : []),
       { type: 'separator' },
       { label: 'Quit Roast Pet', click: () => app.quit() }
     ])

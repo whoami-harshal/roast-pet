@@ -11,9 +11,15 @@
     "preview": "electron-vite preview",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
-    "typecheck": "npm run typecheck:node && npm run typecheck:web"
+    "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "icon": "vite build --config scripts/icon/vite.config.ts && electron scripts/make-icon.cjs",
+    "dist:win": "npm run build && electron-builder --win --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "release:win": "npm run build && electron-builder --win --publish always",
+    "release:mac": "npm run build && electron-builder --mac --publish always"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.12",
     "electron": "^45.7.0",
@@ -23,8 +29,10 @@
     "vite": "^8.4.2"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.20.0",
     "better-sqlite3": "^13.2.0",
+    "electron-updater": "^6.8.11",
     "get-windows": "^10.0.0"
-  }
+  },
+  "author": "Roast Pet",
+  "homepage": "https://github.com/whoami-harshal/roast-pet"
 }

@@ -22,10 +22,11 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 /** Launch on startup only makes sense for the installed app (in dev it would start a bare Electron). */
 const loginItemsAvailable = (): boolean => app.isPackaged && process.platform !== 'linux'
 
-let onDndSettingChanged: (() => void) | null = null
-/** Lets main re-check do-not-disturb when the setting changes. */
-export function onDndSetting(fn: () => void): void {
-  onDndSettingChanged = fn
+type SettingsListener = (patch: SettingsPatch) => void
+const listeners: SettingsListener[] = []
+/** Lets main react to settings it owns (do not disturb, update checks) after they were saved. */
+export function onSettingsChanged(fn: SettingsListener): void {
+  listeners.push(fn)
 }
 
 export function getSettings(): Settings {
@@ -44,6 +45,7 @@ export function getSettings(): Settings {
     reportEnabled: s.reportEnabled ?? DEFAULT_SETTINGS.reportEnabled,
     reportTime: s.reportTime ?? DEFAULT_SETTINGS.reportTime,
     dndFullscreen: s.dndFullscreen ?? DEFAULT_SETTINGS.dndFullscreen,
+    autoUpdate: s.autoUpdate ?? DEFAULT_SETTINGS.autoUpdate,
     ai: getAiSettings()
   }
 }
@@ -53,6 +55,7 @@ export function getSettingsView(): SettingsView {
     ...getSettings(),
     claudeKeySaved: getClaudeApiKey() !== null,
     launchOnStartupAvailable: loginItemsAvailable(),
+    updatesAvailable: app.isPackaged,
     version: app.getVersion()
   }
 }
@@ -96,10 +99,8 @@ export function updateSettings(patch: SettingsPatch): SettingsView {
   if (typeof patch.userName === 'string') updateState({ userName: cleanName(patch.userName) })
   if (typeof patch.reportEnabled === 'boolean') updateState({ reportEnabled: patch.reportEnabled })
   if (patch.reportTime && TIME.test(patch.reportTime)) updateState({ reportTime: patch.reportTime })
-  if (typeof patch.dndFullscreen === 'boolean') {
-    updateState({ dndFullscreen: patch.dndFullscreen })
-    onDndSettingChanged?.()
-  }
+  if (typeof patch.dndFullscreen === 'boolean') updateState({ dndFullscreen: patch.dndFullscreen })
+  if (typeof patch.autoUpdate === 'boolean') updateState({ autoUpdate: patch.autoUpdate })
   if (patch.ai) {
     const ai = { ...patch.ai }
     // Cloud AI needs a key; without one, keep the previous provider.
@@ -111,6 +112,7 @@ export function updateSettings(patch: SettingsPatch): SettingsView {
     if (ai.claudeModel !== undefined && !/^claude-[a-z0-9-]+$/.test(ai.claudeModel)) delete ai.claudeModel
     updateAiSettings(ai)
   }
+  for (const fn of listeners) fn(patch)
   return getSettingsView()
 }
 

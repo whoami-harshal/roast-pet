@@ -34,7 +34,8 @@ import {
   setPetSuppressed,
   setPetVisible
 } from './pet-window'
-import { cleanName, getSettings, inQuietHours, minutesOf, onDndSetting, snoozedUntil } from './settings'
+import { cleanName, getSettings, inQuietHours, minutesOf, onSettingsChanged, snoozedUntil } from './settings'
+import { check as checkForUpdates, initUpdater, setAutoUpdate } from './updater'
 import { registerSettingsIpc } from './settings-ipc'
 import { loadState, updateState } from './store'
 import { createTray, refreshTray } from './tray'
@@ -333,7 +334,6 @@ function startTracking(): void {
     log.info(on ? 'Fullscreen app: do not disturb' : 'Fullscreen ended')
     updateDnd()
   })
-  onDndSetting(updateDnd)
   tracker.on('sample', (sample) => {
     rules.onSample(sample)
     progress.onSample(sample)
@@ -369,7 +369,17 @@ app.whenReady().then(() => {
     snooze,
     resume,
     todayReport,
-    openSettings: () => openSettingsWindow()
+    openSettings: () => openSettingsWindow(),
+    update: () => checkForUpdates(true)
+  })
+  initUpdater({
+    changed: refreshTray,
+    say: (text, now) => (now ? petSay(text, 'happy') : announce({ text, mood: 'happy' }))
+  })
+  setAutoUpdate(getSettings().autoUpdate)
+  onSettingsChanged((patch) => {
+    if (patch.dndFullscreen !== undefined) updateDnd()
+    if (patch.autoUpdate !== undefined) setAutoUpdate(getSettings().autoUpdate)
   })
   if (loadState().onboarded) {
     createPetWindow()
@@ -392,8 +402,6 @@ app.whenReady().then(() => {
       if (!url.startsWith(process.env['ELECTRON_RENDERER_URL'] ?? 'file://')) e.preventDefault()
     })
   })
-
-
 
   app.on('activate', () => {
     if (!getPetWindow() && loadState().onboarded) createPetWindow()
