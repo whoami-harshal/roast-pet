@@ -1,7 +1,7 @@
 {
   "name": "roast-pet",
   "productName": "Roast Pet",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A cute desktop pet that watches your activity locally and roasts you for slacking.",
   "main": "./out/main/index.js",
   "private": true,
