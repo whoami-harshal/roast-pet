@@ -50,7 +50,9 @@ nsis:
   shortcutName: Roast Pet
   uninstallDisplayName: Roast Pet
   deleteAppDataOnUninstall: false # keep the pet's level, streak and settings on uninstall/upgrade
-  artifactName: Roast-Pet-Setup-${version}.${ext}
+  # No version in the file names: README links to releases/latest/download/<name>, which then
+  # always gives the newest version.
+  artifactName: Roast-Pet-Setup.${ext}
 
 mac:
   icon: resources/icon.icns
@@ -71,7 +73,7 @@ mac:
       arch: [arm64, x64]
     - target: zip
       arch: [arm64, x64]
-  artifactName: Roast-Pet-${version}-${arch}.${ext}
+  artifactName: Roast-Pet-Mac-${arch}.${ext}
   extendInfo:
     # Shown by macOS when Roast Pet first reads the active window / browser tab.
     NSScreenCaptureUsageDescription: Roast Pet reads the name of the app and browser tab you are using, so it can tell YouTube from GitHub. Nothing is recorded and everything stays on your Mac.
@@ -79,7 +81,7 @@ mac:
     NSAccessibilityUsageDescription: Roast Pet uses Accessibility to see which app is in front. It never reads what you type and nothing leaves your Mac.
 
 dmg:
-  artifactName: Roast-Pet-${version}-${arch}.${ext}
+  artifactName: Roast-Pet-Mac-${arch}.${ext}
   title: Roast Pet ${version}
 
 # Auto-update from GitHub Releases (electron-updater reads app-update.yml generated from this).

@@ -10,11 +10,19 @@ Windows 10/11 and macOS 12+.
 
 ## Install
 
-Download the latest version from the [Releases page](https://github.com/whoami-harshal/roast-pet/releases/latest).
+### Download
+
+| Your computer | Download |
+| --- | --- |
+| **Windows** 10 / 11 | [Roast-Pet-Setup.exe](https://github.com/whoami-harshal/roast-pet/releases/latest/download/Roast-Pet-Setup.exe) |
+| **Mac with Apple Silicon** (M1, M2, M3, M4…) | [Roast-Pet-Mac-arm64.dmg](https://github.com/whoami-harshal/roast-pet/releases/latest/download/Roast-Pet-Mac-arm64.dmg) |
+| **Mac with Intel** | [Roast-Pet-Mac-x64.dmg](https://github.com/whoami-harshal/roast-pet/releases/latest/download/Roast-Pet-Mac-x64.dmg) |
+
+These links always give the newest version. Not sure which Mac you have? Apple menu → **About This Mac**: "Chip: Apple M…" means Apple Silicon, "Processor: Intel" means Intel. All versions and release notes are on the [Releases page](https://github.com/whoami-harshal/roast-pet/releases).
 
 ### Windows
 
-1. Download **`Roast-Pet-Setup-<version>.exe`** and run it.
+1. Download **[Roast-Pet-Setup.exe](https://github.com/whoami-harshal/roast-pet/releases/latest/download/Roast-Pet-Setup.exe)** and run it.
 2. Windows may show **"Windows protected your PC"** (SmartScreen). That's because the app isn't code-signed (a certificate costs a few hundred dollars a year), not because anything is wrong.
    Click **More info** → **Run anyway**.
 3. Pick a folder (or keep the default) and finish. No admin rights needed.
@@ -25,8 +33,8 @@ Uninstall from **Settings → Apps → Installed apps → Roast Pet**. Your pet'
 ### macOS
 
 1. Download the right `.dmg`:
-   - **Apple Silicon** (M1, M2, M3, M4…): `Roast-Pet-<version>-arm64.dmg`
-   - **Intel**: `Roast-Pet-<version>-x64.dmg`
+   - **Apple Silicon** (M1, M2, M3, M4…): [Roast-Pet-Mac-arm64.dmg](https://github.com/whoami-harshal/roast-pet/releases/latest/download/Roast-Pet-Mac-arm64.dmg)
+   - **Intel**: [Roast-Pet-Mac-x64.dmg](https://github.com/whoami-harshal/roast-pet/releases/latest/download/Roast-Pet-Mac-x64.dmg)
 
    (Not sure? Apple menu → **About This Mac**. "Chip: Apple M…" means Apple Silicon.)
 2. Open the dmg and drag **Roast Pet** into **Applications**.
@@ -98,7 +106,7 @@ npm rebuild get-windows
 | --- | --- |
 | `npm run dev` | Run the app in development mode (dev-only test items in the pet's right-click menu) |
 | `npm run build` | Production build into `out/` |
-| `npm run dist:win` | Windows installer → `release/<version>/Roast-Pet-Setup-<version>.exe` (run on Windows) |
+| `npm run dist:win` | Windows installer → `release/<version>/Roast-Pet-Setup.exe` (run on Windows) |
 | `npm run dist:mac` | macOS dmg + zip for Apple Silicon and Intel → `release/<version>/` (run on a Mac) |
 | `npm run icon` | Redraw `resources/icon.png/.ico/.icns` from the pet's own drawing code |
 
